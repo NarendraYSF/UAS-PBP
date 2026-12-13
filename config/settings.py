@@ -7,17 +7,32 @@ switched to MySQL by changing DB_ENGINE and the related DB_* values.
 """
 
 import logging.config
+import os
 import sys
 from pathlib import Path
 
 import dj_database_url
-from decouple import Csv, config
+from botocore.config import Config as BotoConfig
+from decouple import Csv, RepositoryEnv, config
 from django.core.exceptions import ImproperlyConfigured
 
 BASE_DIR = Path(__file__).resolve().parent.parent
 
+# `neon link` / `neon env pull` writes to `.env.local` when `.env` is absent.
+# Seed missing process env vars from `.env.local` so OS env vars still win.
+_ENV_LOCAL_PATH = BASE_DIR / ".env.local"
+if _ENV_LOCAL_PATH.is_file():
+    for _k, _v in RepositoryEnv(str(_ENV_LOCAL_PATH)).data.items():
+        os.environ.setdefault(_k, _v)
+
 TESTING = (len(sys.argv) > 1 and sys.argv[1] == "test") or ("pytest" in sys.modules)
 _COLLECTSTATIC = len(sys.argv) > 1 and sys.argv[1] == "collectstatic"
+_IS_MIGRATION = len(sys.argv) > 1 and sys.argv[1] in (
+    "migrate",
+    "makemigrations",
+    "showmigrations",
+    "sqlmigrate",
+)
 
 DEBUG = config("DEBUG", default=False, cast=bool)
 
@@ -106,26 +121,47 @@ WSGI_APPLICATION = "config.wsgi.application"
 
 # Database
 # https://docs.djangoproject.com/en/5.2/ref/settings/#databases
-# Uses DATABASE_URL (PostgreSQL on Render/Railway/Fly) when provided;
-# otherwise falls back to DB_ENGINE (SQLite by default for local dev).
+# Uses DATABASE_URL (pooled Neon Lakebase Postgres in production) when provided;
+# schema migration commands automatically prefer DATABASE_URL_UNPOOLED (direct)
+# when present, and local tests default to isolated SQLite unless opted in.
 
-DATABASE_URL = config("DATABASE_URL", default="").strip()
-if DATABASE_URL:
+_USE_REMOTE_TEST_DB = config("TEST_USE_DATABASE_URL", default=False, cast=bool)
+DATABASE_URL = (
+    (
+        config("DATABASE_URL_UNPOOLED", default="").strip()
+        if _IS_MIGRATION
+        else ""
+    )
+    or config("DATABASE_URL", default="").strip()
+)
+if DATABASE_URL and (not TESTING or _USE_REMOTE_TEST_DB):
     _is_postgres = DATABASE_URL.startswith(("postgres://", "postgresql://"))
     _has_sslmode = "sslmode=" in DATABASE_URL
     _ssl_require = config(
         "DB_SSL_REQUIRE",
-        default=(not DEBUG and _is_postgres and not _has_sslmode),
+        default=(_is_postgres and not _has_sslmode),
         cast=bool,
     )
     DATABASES = {
         "default": dj_database_url.parse(
             DATABASE_URL,
-            conn_max_age=config("DB_CONN_MAX_AGE", default=600, cast=int),
+            conn_max_age=config("DB_CONN_MAX_AGE", default=300, cast=int),
             conn_health_checks=True,
+            disable_server_side_cursors=config(
+                "DB_DISABLE_SERVER_SIDE_CURSORS",
+                default=_is_postgres,
+                cast=bool,
+            ),
             ssl_require=_ssl_require,
         )
     }
+    if _is_postgres:
+        _db_opts = DATABASES["default"].setdefault("OPTIONS", {})
+        _db_opts.setdefault("sslmode", "require")
+        _db_opts.setdefault("keepalives", 1)
+        _db_opts.setdefault("keepalives_idle", 60)
+        _db_opts.setdefault("keepalives_interval", 10)
+        _db_opts.setdefault("keepalives_count", 5)
 else:
     DB_ENGINE = config("DB_ENGINE", default="django.db.backends.sqlite3")
     if DB_ENGINE == "django.db.backends.sqlite3":
@@ -184,16 +220,64 @@ STATIC_URL = "/static/"
 STATICFILES_DIRS = [BASE_DIR / "static"]
 STATIC_ROOT = Path(config("STATIC_ROOT", default=str(BASE_DIR / "staticfiles")))
 
-# Media files (user uploads). In production, configure MEDIA_ROOT to point to
-# a persistent disk/volume and set SERVE_MEDIA=True if no separate proxy serves it.
+# Media files (user uploads). Uses Neon Object Storage (S3-compatible) when
+# AWS_STORAGE_BUCKET_NAME and credentials are configured; otherwise falls back
+# to local FileSystemStorage (and SERVE_MEDIA=True if served by Django).
 MEDIA_URL = "/media/"
 MEDIA_ROOT = Path(config("MEDIA_ROOT", default=str(BASE_DIR / "media")))
 SERVE_MEDIA = config("SERVE_MEDIA", default=False, cast=bool)
 
-STORAGES = {
-    "default": {
+AWS_STORAGE_BUCKET_NAME = config("AWS_STORAGE_BUCKET_NAME", default="").strip()
+AWS_ACCESS_KEY_ID = config("AWS_ACCESS_KEY_ID", default="").strip()
+AWS_SECRET_ACCESS_KEY = config("AWS_SECRET_ACCESS_KEY", default="").strip()
+AWS_S3_ENDPOINT_URL = config(
+    "AWS_S3_ENDPOINT_URL",
+    default=config("AWS_ENDPOINT_URL_S3", default=""),
+).strip()
+AWS_S3_REGION_NAME = config(
+    "AWS_S3_REGION_NAME",
+    default=config("AWS_REGION", default=""),
+).strip()
+USE_S3_STORAGE = (
+    bool(
+        AWS_STORAGE_BUCKET_NAME
+        and AWS_ACCESS_KEY_ID
+        and AWS_SECRET_ACCESS_KEY
+        and AWS_S3_ENDPOINT_URL
+    )
+    and not TESTING
+)
+
+if USE_S3_STORAGE:
+    _default_storage = {
+        "BACKEND": "storages.backends.s3.S3Storage",
+        "OPTIONS": {
+            "bucket_name": AWS_STORAGE_BUCKET_NAME,
+            "access_key": AWS_ACCESS_KEY_ID,
+            "secret_key": AWS_SECRET_ACCESS_KEY,
+            "endpoint_url": AWS_S3_ENDPOINT_URL,
+            "region_name": AWS_S3_REGION_NAME or None,
+            "addressing_style": "path",
+            "signature_version": "s3v4",
+            "default_acl": None,
+            "file_overwrite": False,
+            "querystring_auth": config("AWS_QUERYSTRING_AUTH", default=True, cast=bool),
+            "querystring_expire": config("AWS_QUERYSTRING_EXPIRE", default=3600, cast=int),
+            "client_config": BotoConfig(
+                s3={"addressing_style": "path"},
+                signature_version="s3v4",
+                request_checksum_calculation="when_required",
+                response_checksum_validation="when_required",
+            ),
+        },
+    }
+else:
+    _default_storage = {
         "BACKEND": "django.core.files.storage.FileSystemStorage",
-    },
+    }
+
+STORAGES = {
+    "default": _default_storage,
     "staticfiles": {
         "BACKEND": (
             "whitenoise.storage.CompressedManifestStaticFilesStorage"
@@ -295,6 +379,11 @@ LOGGING = {
             "level": LOG_LEVEL,
             "propagate": False,
         },
+        # Prevent boto3/botocore/urllib3 from logging S3 signing headers at DEBUG level.
+        "boto3": {"level": "WARNING"},
+        "botocore": {"level": "WARNING"},
+        "s3transfer": {"level": "WARNING"},
+        "urllib3": {"level": "WARNING"},
     },
 }
 

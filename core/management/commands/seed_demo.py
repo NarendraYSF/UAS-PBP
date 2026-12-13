@@ -15,6 +15,7 @@ from PIL import Image, ImageDraw
 from django.contrib.auth.models import User
 from django.core.files.base import ContentFile
 from django.core.management.base import BaseCommand
+from django.db import close_old_connections, connection
 from django.utils import timezone
 
 from core.constants import (
@@ -90,6 +91,13 @@ def make_placeholder_image(width=360, height=260, color=(47, 111, 78), border_co
     return ContentFile(buf.getvalue())
 
 
+def _ensure_db_connection():
+    """Discard stale or closed DB connections inside long-running CLI loops."""
+    close_old_connections()
+    if connection.connection is not None and not connection.is_usable():
+        connection.close()
+
+
 class Command(BaseCommand):
     help = "Seed demo data: admin account, students, achievements, documents, photos, organizations, trainings, notifications."
 
@@ -107,6 +115,20 @@ class Command(BaseCommand):
 
         if options.get("flush_demo"):
             demo_usernames = [f"mahasiswa{i + 1:02d}" for i in range(12)]
+            # Clean up stored media files before cascading DB deletions.
+            for profile in StudentProfile.objects.filter(user__username__in=demo_usernames):
+                if profile.photo:
+                    profile.photo.delete(save=False)
+            for doc in AchievementDocument.objects.filter(achievement__student__user__username__in=demo_usernames):
+                if doc.file:
+                    doc.file.delete(save=False)
+            for photo in AchievementPhoto.objects.filter(achievement__student__user__username__in=demo_usernames):
+                if photo.image:
+                    photo.image.delete(save=False)
+            for tr in Training.objects.filter(student__user__username__in=demo_usernames):
+                if tr.certificate_file:
+                    tr.certificate_file.delete(save=False)
+            _ensure_db_connection()
             deleted_count, _ = User.objects.filter(username__in=demo_usernames).delete()
             self.stdout.write(f"Flushed {deleted_count} demo record(s).")
 
@@ -127,6 +149,7 @@ class Command(BaseCommand):
         created_students = []
         nim_base = 21100001
         for i in range(12):
+            _ensure_db_connection()
             username = f"mahasiswa{i + 1:02d}"
             if User.objects.filter(username=username).exists():
                 continue
@@ -168,6 +191,7 @@ class Command(BaseCommand):
         now = timezone.now()
 
         for i in range(to_create):
+            _ensure_db_connection()
             profile = rng.choice(all_profiles)
             template, default_cat = rng.choice(ACHIEVEMENT_NAME_TEMPLATES)
             level = rng.choice(level_codes)
@@ -208,11 +232,14 @@ class Command(BaseCommand):
             if i % 3 == 0:
                 doc_img = make_placeholder_image(420, 300, color=(246, 241, 230), border_color=(47, 111, 78))
                 doc_obj = AchievementDocument(achievement=ach, caption=f"Sertifikat {ach.name}")
+                _ensure_db_connection()
                 doc_obj.file.save(f"demo_doc_{ach.pk}.png", doc_img, save=True)
             if i % 4 == 0:
                 photo_img = make_placeholder_image(480, 320, color=(47, 111, 78), border_color=(216, 207, 184))
                 photo_obj = AchievementPhoto(achievement=ach, caption=f"Dokumentasi {ach.name}")
+                _ensure_db_connection()
                 photo_obj.image.save(f"demo_ach_photo_{ach.pk}.png", photo_img, save=True)
+            _ensure_db_connection()
 
             if status == STATUS_VERIFIED and i % 5 == 0:
                 log_activity(admin, ACTION_VERIFY, ach, summary=f"Approved achievement '{ach.name}'.")
@@ -232,6 +259,7 @@ class Command(BaseCommand):
 
         # --- Organizations + Trainings + Notifications for newly created demo students ---
         for profile in created_students:
+            _ensure_db_connection()
             for org_name, position, start, end in rng.sample(ORGANIZATIONS, k=2):
                 Organization.objects.create(
                     student=profile,

@@ -4,7 +4,6 @@ generation, ReportLab PDF transcript generation, and student ranking queries.
 
 import io
 import logging
-import os
 from xml.sax.saxutils import escape
 
 import qrcode
@@ -127,9 +126,10 @@ def generate_portfolio_pdf(student, *, portfolio_url: str, lang: str = "id") -> 
     photo_flowable = Paragraph("", style_meta)
     if student.photo:
         try:
-            photo_path = student.photo.path
-            if os.path.exists(photo_path):
-                photo_flowable = Image(photo_path, width=26 * mm, height=26 * mm)
+            with student.photo.open("rb") as photo_file:
+                photo_bytes = photo_file.read()
+            if photo_bytes:
+                photo_flowable = Image(io.BytesIO(photo_bytes), width=26 * mm, height=26 * mm)
         except Exception:
             logger.warning("Could not embed profile photo for student pk=%s", student.pk, exc_info=True)
 

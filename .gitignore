@@ -3,10 +3,11 @@ venv/
 .venv/
 env/
 
-# Environment variables & secrets
+# Environment variables & secrets & Neon local context
 .env
 .env.*
 !.env.example
+.neon
 
 # SQLite databases
 *.sqlite3

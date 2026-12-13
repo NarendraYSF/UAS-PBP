@@ -1,25 +1,15 @@
-databases:
-  - name: fst-portfolio-db
-    databaseName: fst_portfolio
-    user: fst_portfolio_user
-    plan: free # Switch to starter or higher for production persistence (free expires after 30 days)
-    region: singapore
-
 services:
   - type: web
     name: fst-portfolio
     runtime: python
     region: singapore
-    # Persistent disk requires a paid instance plan (starter or higher).
-    # For free-tier testing without persistence, remove the `disk:` block and set SERVE_MEDIA=False.
-    plan: starter
+    # Media uploads are stored in Neon Object Storage (S3-compatible), so Render
+    # does not require a paid persistent disk mount. Upgrade plan to `starter`
+    # if you need zero cold-start spin-down on Render.
+    plan: free
     buildCommand: "./build.sh"
     startCommand: "gunicorn config.wsgi:application --bind 0.0.0.0:$PORT --workers 2 --threads 2 --timeout 120 --access-logfile - --error-logfile -"
     healthCheckPath: "/health/"
-    disk:
-      name: fst-media
-      mountPath: /var/data/media
-      sizeGB: 1
     envVars:
       - key: PYTHON_VERSION
         value: 3.13.5
@@ -28,10 +18,18 @@ services:
       - key: SECRET_KEY
         generateValue: true
       - key: DATABASE_URL
-        fromDatabase:
-          name: fst-portfolio-db
-          property: connectionString
-      - key: MEDIA_ROOT
-        value: /var/data/media
+        sync: false
+      - key: DATABASE_URL_UNPOOLED
+        sync: false
+      - key: AWS_STORAGE_BUCKET_NAME
+        sync: false
+      - key: AWS_ACCESS_KEY_ID
+        sync: false
+      - key: AWS_SECRET_ACCESS_KEY
+        sync: false
+      - key: AWS_ENDPOINT_URL_S3
+        sync: false
+      - key: AWS_REGION
+        sync: false
       - key: SERVE_MEDIA
-        value: "True"
+        value: "False"
