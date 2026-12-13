@@ -1,0 +1,105 @@
+{% extends "base.html" %}
+{% load i18n_tags %}{% load display_tags %}
+
+{% block title %}{{ student.full_name }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
+  <div>
+    <h1 class="h3 mb-1">{% trans "student_detail_title" %}</h1>
+    <div class="ledger-section-divider"></div>
+  </div>
+  <div class="d-flex gap-2 flex-wrap">
+    <a href="{% url 'portfolio:public_portfolio' student.slug %}" class="btn btn-sm btn-ledger-outline">
+      <i class="bi bi-journal-richtext me-1"></i>{% trans "student_view_portfolio" %}
+    </a>
+    {% if user.is_staff %}
+      <a href="{% url 'students:student_list' %}" class="btn btn-sm btn-outline-secondary">
+        <i class="bi bi-arrow-left me-1"></i>{% trans "action_back" %}
+      </a>
+      <a href="{% url 'students:student_edit' student.pk %}" class="btn btn-sm btn-ledger-primary">
+        <i class="bi bi-pencil me-1"></i>{% trans "action_edit" %}
+      </a>
+    {% else %}
+      <a href="{% url 'students:my_profile_edit' %}" class="btn btn-sm btn-ledger-primary">
+        <i class="bi bi-pencil me-1"></i>{% trans "student_edit_title" %}
+      </a>
+    {% endif %}
+  </div>
+</div>
+
+<div class="ledger-card ledger-card-accent p-4 mb-4">
+  <div class="row g-4 align-items-center">
+    <div class="col-md-auto text-center">
+      <div class="portfolio-photo-frame">
+        <div class="portfolio-photo-frame-inner d-flex align-items-center justify-content-center" style="background-color: var(--color-parchment);">
+          {% if student.photo %}
+            <img src="{{ student.photo.url }}" alt="{{ student.full_name }}">
+          {% else %}
+            <i class="bi bi-person fs-1 opacity-50"></i>
+          {% endif %}
+        </div>
+      </div>
+    </div>
+    <div class="col-md">
+      <h2 class="h4 mb-1">{{ student.full_name }}</h2>
+      <div class="tabular-nums text-muted mb-2">{{ student.nim }} &middot; {% prodi_label student.prodi %} &middot; {{ student.fakultas }}</div>
+      <div class="row g-2 small">
+        <div class="col-sm-6"><i class="bi bi-envelope me-1"></i><strong>{% trans "student_email" %}:</strong> {{ student.email }}</div>
+        <div class="col-sm-6"><i class="bi bi-telephone me-1"></i><strong>{% trans "student_phone" %}:</strong> {{ student.phone|default:"-" }}</div>
+      </div>
+      {% if student.bio %}
+        <p class="mt-3 mb-0 small">{{ student.bio }}</p>
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+<div class="row g-4">
+  <div class="col-lg-6">
+    <div class="ledger-card p-3 h-100">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <h3 class="h6 mb-0 text-uppercase" style="letter-spacing: 0.06em;">{% trans "organization_list_title" %}</h3>
+        <a href="{% url 'students:organization_list' %}" class="small text-decoration-none">{% trans "dashboard_view_all" %}</a>
+      </div>
+      {% with orgs=student.organizations.all %}
+        {% if orgs %}
+          <ul class="list-unstyled mb-0">
+            {% for org in orgs|slice:":5" %}
+              <li class="py-2 border-bottom" style="border-color: var(--color-line) !important;">
+                <div class="fw-semibold">{{ org.name }}</div>
+                <div class="small text-muted">{{ org.position }} &middot; <span class="tabular-nums">{{ org.period_start|date:"Y" }}–{% if org.period_end %}{{ org.period_end|date:"Y" }}{% else %}{% trans "organization_present" %}{% endif %}</span></div>
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          {% include "core/partials/_empty_state.html" with icon="bi-diagram-3" message_key="organization_empty" %}
+        {% endif %}
+      {% endwith %}
+    </div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="ledger-card p-3 h-100">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <h3 class="h6 mb-0 text-uppercase" style="letter-spacing: 0.06em;">{% trans "training_list_title" %}</h3>
+        <a href="{% url 'students:training_list' %}" class="small text-decoration-none">{% trans "dashboard_view_all" %}</a>
+      </div>
+      {% with trs=student.trainings.all %}
+        {% if trs %}
+          <ul class="list-unstyled mb-0">
+            {% for tr in trs|slice:":5" %}
+              <li class="py-2 border-bottom" style="border-color: var(--color-line) !important;">
+                <div class="fw-semibold">{{ tr.name }}</div>
+                <div class="small text-muted">{% training_type_label tr.jenis %} &middot; {{ tr.organizer }} &middot; <span class="tabular-nums">{{ tr.date|date:"d M Y" }}</span></div>
+              </li>
+            {% endfor %}
+          </ul>
+        {% else %}
+          {% include "core/partials/_empty_state.html" with icon="bi-award" message_key="training_empty" %}
+        {% endif %}
+      {% endwith %}
+    </div>
+  </div>
+</div>
+{% endblock %}

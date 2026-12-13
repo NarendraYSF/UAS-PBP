@@ -1,0 +1,16 @@
+{% extends "base.html" %}
+{% load i18n_tags %}
+
+{% block title %}{% trans "error_403_title" %}{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center py-5">
+  <div class="col-md-7 text-center portfolio-header">
+    <div class="mb-3" style="font-family: var(--font-display); font-size: 5rem; font-weight: 700; color: var(--color-seal); line-height: 1;">403</div>
+    <h1 class="h3 mb-2">{% trans "error_403_title" %}</h1>
+    <div class="portfolio-divider"></div>
+    <p class="mb-4" style="opacity: 0.75;">{% trans "error_403_text" %}</p>
+    <a href="{% url 'dashboard:home' %}" class="btn btn-ledger-primary">{% trans "error_back_home" %}</a>
+  </div>
+</div>
+{% endblock %}

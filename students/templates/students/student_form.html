@@ -1,0 +1,32 @@
+{% extends "base.html" %}
+{% load i18n_tags %}
+
+{% block title %}{% trans page_title_key %}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-2">
+  <div>
+    <h1 class="h3 mb-1">{% trans page_title_key %}</h1>
+    <div class="ledger-section-divider"></div>
+  </div>
+  <a href="{{ cancel_url }}" class="btn btn-sm btn-outline-secondary">
+    <i class="bi bi-arrow-left me-1"></i>{% trans "action_back" %}
+  </a>
+</div>
+
+<div class="row justify-content-center mt-3">
+  <div class="col-lg-8">
+    <div class="ledger-card ledger-card-accent p-4">
+      <form method="post" enctype="multipart/form-data" novalidate>
+        {% csrf_token %}
+        {% include "core/partials/_form_fields.html" %}
+        <div class="small text-muted mb-3">{% trans "profile_photo_help" %}</div>
+        <div class="d-flex gap-2">
+          <button type="submit" class="btn btn-ledger-primary">{% trans "action_save" %}</button>
+          <a href="{{ cancel_url }}" class="btn btn-outline-secondary">{% trans "action_cancel" %}</a>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

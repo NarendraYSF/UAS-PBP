@@ -1,0 +1,60 @@
+{% extends "base.html" %}
+{% load i18n_tags %}
+
+{% block title %}{% trans "notification_list_title" %}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
+  <h1 class="h3 mb-0">{% trans "notification_list_title" %}</h1>
+  {% if page_obj.paginator.count %}
+  <form method="post" action="{% url 'core:notification_read_all' %}">
+    {% csrf_token %}
+    <button type="submit" class="btn btn-sm btn-ledger-outline">{% trans "action_mark_all_read" %}</button>
+  </form>
+  {% endif %}
+</div>
+<div style="width: 80px; height: 2px; background-color: var(--color-line);" class="mb-4"></div>
+
+{% if page_obj.paginator.count %}
+  <div class="table-responsive">
+    <table class="table-ledger">
+      <thead>
+        <tr>
+          <th>{% trans "activity_time_col" %}</th>
+          <th>{% trans "nav_notifications" %}</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for notif in page_obj %}
+        <tr {% if not notif.is_read %}style="font-weight: 600;"{% endif %}>
+          <td class="tabular-nums text-nowrap">{{ notif.created_at|date:"d M Y H:i" }}</td>
+          <td>
+            {% if not notif.is_read %}<i class="bi bi-dot" style="color: var(--color-seal);"></i>{% endif %}
+            {% if notif.link %}
+              <a href="{{ notif.link }}" class="text-decoration-none">{{ notif.message }}</a>
+            {% else %}
+              {{ notif.message }}
+            {% endif %}
+          </td>
+          <td class="text-end">
+            {% if not notif.is_read %}
+            <form method="post" action="{% url 'core:notification_read' notif.pk %}">
+              {% csrf_token %}
+              <button type="submit" class="btn btn-sm btn-ledger-outline">{% trans "action_mark_read" %}</button>
+            </form>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% include "core/partials/_pagination.html" %}
+{% else %}
+  <div class="ledger-empty-state">
+    <i class="bi bi-bell-slash"></i>
+    <p class="mb-0">{% trans "notification_empty" %}</p>
+  </div>
+{% endif %}
+{% endblock %}

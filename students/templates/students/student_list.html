@@ -1,0 +1,95 @@
+{% extends "base.html" %}
+{% load i18n_tags %}{% load display_tags %}
+
+{% block title %}{% trans "student_list_title" %}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
+  <div>
+    <h1 class="h3 mb-1">{% trans "student_list_title" %}</h1>
+    <div class="ledger-section-divider"></div>
+  </div>
+  <a href="{% url 'students:student_create' %}" class="btn btn-sm btn-ledger-primary">
+    <i class="bi bi-plus-lg me-1"></i>{% trans "student_add_title" %}
+  </a>
+</div>
+
+<form method="get" class="ledger-card p-3 mb-4">
+  <div class="row g-2 align-items-end">
+    <div class="col-md-5">
+      <label class="form-label small mb-1">{% trans "action_search" %}</label>
+      <input type="text" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="{% trans 'search_placeholder' %}">
+    </div>
+    <div class="col-md-4">
+      <label class="form-label small mb-1">{% trans "filter_prodi" %}</label>
+      <select name="prodi" class="form-select form-select-sm">
+        <option value="">{% trans "filter_all" %}</option>
+        {% for code, _label in prodis %}
+          <option value="{{ code }}" {% if selected_prodi == code %}selected{% endif %}>{% prodi_label code %}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-3 d-flex gap-2">
+      <button type="submit" class="btn btn-sm btn-ledger-primary flex-grow-1">{% trans "filter_apply" %}</button>
+      <a href="{% url 'students:student_list' %}" class="btn btn-sm btn-outline-secondary">{% trans "filter_reset" %}</a>
+    </div>
+  </div>
+</form>
+
+{% if students %}
+  <div class="table-responsive ledger-card">
+    <table class="table-ledger">
+      <thead>
+        <tr>
+          <th class="col-num">#</th>
+          <th>{% trans "student_full_name" %}</th>
+          <th>{% trans "student_nim" %}</th>
+          <th>{% trans "student_prodi" %}</th>
+          <th>{% trans "student_email" %}</th>
+          <th class="text-end">{% trans "student_verified_count" %}</th>
+          <th class="text-end"></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for student in students %}
+        <tr>
+          <td class="col-num">{{ page_obj.start_index|add:forloop.counter0 }}</td>
+          <td>
+            <a href="{% url 'students:student_detail' student.pk %}" class="fw-semibold text-decoration-none">
+              {{ student.full_name }}
+            </a>
+          </td>
+          <td class="tabular-nums">{{ student.nim }}</td>
+          <td>{% prodi_label student.prodi %}</td>
+          <td>{{ student.email }}</td>
+          <td class="text-end tabular-nums fw-semibold">{{ student.verified_achievement_count }}</td>
+          <td class="text-end text-nowrap">
+            <a href="{% url 'portfolio:public_portfolio' student.slug %}" class="btn btn-sm btn-outline-secondary" title="{% trans 'student_view_portfolio' %}">
+              <i class="bi bi-journal-richtext"></i>
+            </a>
+            <a href="{% url 'students:student_detail' student.pk %}" class="btn btn-sm btn-ledger-outline" title="{% trans 'action_view' %}">
+              <i class="bi bi-eye"></i>
+            </a>
+            <a href="{% url 'students:student_edit' student.pk %}" class="btn btn-sm btn-outline-secondary" title="{% trans 'action_edit' %}">
+              <i class="bi bi-pencil"></i>
+            </a>
+            <button type="button"
+                    class="btn btn-sm btn-ledger-seal"
+                    data-bs-toggle="modal"
+                    data-bs-target="#ledgerDeleteModal"
+                    data-delete-url="{% url 'students:student_delete' student.pk %}"
+                    data-delete-name="{{ student.full_name }} ({{ student.nim }})"
+                    title="{% trans 'action_delete' %}">
+              <i class="bi bi-trash"></i>
+            </button>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% include "core/partials/_pagination.html" %}
+{% else %}
+  {% include "core/partials/_empty_state.html" with icon="bi-people" message_key="student_empty" %}
+{% endif %}
+{% endblock %}

@@ -1,0 +1,22 @@
+{% load i18n_tags %}
+<div class="modal fade" id="ledgerDeleteModal" tabindex="-1" aria-labelledby="ledgerDeleteModalLabel" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content ledger-card ledger-card-accent">
+      <div class="modal-header border-bottom" style="border-color: var(--color-line) !important;">
+        <h5 class="modal-title font-display" id="ledgerDeleteModalLabel">{% trans "action_confirm_delete" %}</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="{% trans 'action_cancel' %}"></button>
+      </div>
+      <div class="modal-body">
+        <p class="mb-2">{% trans "action_confirm_delete_text" %}</p>
+        <p class="fw-semibold mb-0" id="ledgerDeleteTargetName"></p>
+      </div>
+      <div class="modal-footer border-top" style="border-color: var(--color-line) !important;">
+        <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">{% trans "action_cancel" %}</button>
+        <form method="post" id="ledgerDeleteForm" action="">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-sm btn-ledger-seal">{% trans "action_delete" %}</button>
+        </form>
+      </div>
+    </div>
+  </div>
+</div>

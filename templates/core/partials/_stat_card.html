@@ -1,0 +1,12 @@
+{% load i18n_tags %}
+<div class="ledger-stat-card h-100" {% if accent_color %}style="border-top-color: {{ accent_color }};"{% endif %}>
+  <div class="d-flex justify-content-between align-items-start">
+    <div>
+      <div class="stat-label mb-2">{% trans label_key %}</div>
+      <div class="stat-number">{{ value }}</div>
+    </div>
+    {% if icon %}
+      <i class="bi {{ icon }} fs-4 opacity-50"></i>
+    {% endif %}
+  </div>
+</div>

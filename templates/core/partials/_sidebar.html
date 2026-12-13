@@ -1,0 +1,48 @@
+{% load i18n_tags %}
+<div class="d-flex flex-column py-3">
+  <a href="{% url 'dashboard:home' %}" class="{% if request.resolver_match.app_name == 'dashboard' and request.resolver_match.url_name == 'home' %}active{% endif %}">
+    <i class="bi bi-speedometer2 me-2"></i>{% trans "nav_dashboard" %}
+  </a>
+  {% if user.is_staff %}
+    <a href="{% url 'students:student_list' %}" class="{% if request.resolver_match.app_name == 'students' and 'student' in request.resolver_match.url_name %}active{% endif %}">
+      <i class="bi bi-people me-2"></i>{% trans "nav_students" %}
+    </a>
+  {% else %}
+    <a href="{% url 'students:my_profile' %}" class="{% if request.resolver_match.app_name == 'students' and 'profile' in request.resolver_match.url_name %}active{% endif %}">
+      <i class="bi bi-person-vcard me-2"></i>{% trans "nav_profile" %}
+    </a>
+    {% if user.student_profile %}
+      <a href="{% url 'portfolio:public_portfolio' user.student_profile.slug %}" class="{% if request.resolver_match.app_name == 'portfolio' and request.resolver_match.url_name == 'public_portfolio' %}active{% endif %}">
+        <i class="bi bi-journal-richtext me-2"></i>{% trans "portfolio_title" %}
+      </a>
+    {% endif %}
+  {% endif %}
+  <a href="{% url 'achievements:achievement_list' %}" class="{% if request.resolver_match.app_name == 'achievements' and request.resolver_match.url_name != 'verification_queue' %}active{% endif %}">
+    <i class="bi bi-trophy me-2"></i>{% trans "nav_achievements" %}
+  </a>
+  {% if user.is_staff %}
+    <a href="{% url 'achievements:verification_queue' %}" class="{% if request.resolver_match.app_name == 'achievements' and request.resolver_match.url_name == 'verification_queue' %}active{% endif %}">
+      <i class="bi bi-patch-check me-2"></i>{% trans "nav_verification" %}
+    </a>
+  {% endif %}
+  <a href="{% url 'students:organization_list' %}" class="{% if request.resolver_match.app_name == 'students' and 'organization' in request.resolver_match.url_name %}active{% endif %}">
+    <i class="bi bi-diagram-3 me-2"></i>{% trans "nav_organizations" %}
+  </a>
+  <a href="{% url 'students:training_list' %}" class="{% if request.resolver_match.app_name == 'students' and 'training' in request.resolver_match.url_name %}active{% endif %}">
+    <i class="bi bi-award me-2"></i>{% trans "nav_trainings" %}
+  </a>
+  <a href="{% url 'portfolio:ranking' %}" class="{% if request.resolver_match.app_name == 'portfolio' and request.resolver_match.url_name == 'ranking' %}active{% endif %}">
+    <i class="bi bi-bar-chart-steps me-2"></i>{% trans "nav_ranking" %}
+  </a>
+  <a href="{% url 'portfolio:bookmark_list' %}" class="{% if request.resolver_match.app_name == 'portfolio' and request.resolver_match.url_name == 'bookmark_list' %}active{% endif %}">
+    <i class="bi bi-bookmark-star me-2"></i>{% trans "nav_bookmarks" %}
+  </a>
+  <a href="{% url 'core:activity_log_list' %}" class="{% if request.resolver_match.app_name == 'core' and request.resolver_match.url_name == 'activity_log_list' %}active{% endif %}">
+    <i class="bi bi-clock-history me-2"></i>{% trans "nav_activity_log" %}
+  </a>
+  {% if user.is_staff %}
+    <a href="{% url 'dashboard:reports' %}" class="{% if request.resolver_match.app_name == 'dashboard' and request.resolver_match.url_name == 'reports' %}active{% endif %}">
+      <i class="bi bi-file-earmark-pdf me-2"></i>{% trans "nav_reports" %}
+    </a>
+  {% endif %}
+</div>

@@ -1,0 +1,122 @@
+Kamu adalah senior full-stack engineer. Bangun aplikasi web "Student Achievement and Portfolio System" untuk Fakultas Sains dan Teknologi (FST) sebagai proyek akhir mata kuliah Pemrograman Berbasis Platform. Aplikasi harus langsung jalan setelah setup, tanpa error, dan mengimplementasikan SEMUA fitur utama dan SEMUA fitur tambahan di bawah. Jangan melewatkan satu fitur pun.
+
+## Stack (wajib)
+- Python 3.11+, Django 5.x, SQLite (settings dibuat agar mudah ganti ke MySQL)
+- Template Django + Bootstrap 5 + Bootstrap Icons (CDN), Chart.js (CDN), JavaScript vanilla
+- Library: Pillow, openpyxl (ekspor Excel), qrcode[pil] (QR), reportlab (PDF)
+- Jangan pakai library yang butuh instalasi sistem tambahan (misalnya gettext, WeasyPrint, wkhtmltopdf), supaya jalan di Windows tanpa setup ekstra
+- requirements.txt dengan versi terpasang
+
+## Arsitektur
+Pisahkan ke beberapa app Django: accounts, students, achievements, portfolio, dashboard, core (log aktivitas, notifikasi, i18n). Gunakan class-based atau function-based view secara konsisten, ModelForm untuk semua form, dan validasi di sisi server. Semua query list harus memakai select_related/prefetch_related bila perlu.
+
+## Model data (minimal)
+- User (bawaan Django) + role: admin atau mahasiswa
+- StudentProfile: user, nama lengkap, NIM (unik), program studi, fakultas, email, foto profil, no HP, bio singkat, slug publik
+- Achievement: student, nama prestasi, kategori (akademik, nonakademik, penelitian, kompetisi, organisasi, pelatihan, pengabdian masyarakat), tingkat (kampus, kota, provinsi, nasional, internasional), penyelenggara, tanggal kegiatan, tahun, peringkat, deskripsi, status (menunggu, terverifikasi, ditolak), catatan admin, verified_by, verified_at
+- AchievementDocument: achievement, file (PDF/JPG/PNG saja, maks 5 MB, validasi ekstensi DAN ukuran)
+- AchievementPhoto: achievement, gambar dokumentasi kegiatan (JPG/PNG, multi upload), caption
+- Organization: student, nama organisasi, jabatan, periode mulai, periode selesai, deskripsi
+- Training: student, nama kegiatan, jenis (pelatihan atau seminar), penyelenggara, tanggal, file sertifikat (PDF/JPG/PNG)
+- Notification: user, pesan, tipe, is_read, created_at
+- Bookmark: user, student yang disimpan (unik per pasangan)
+- ActivityLog: user, aksi (create/update/delete/verify/reject/login/export), objek, ringkasan perubahan, timestamp
+
+## Fitur utama (semua wajib)
+1. Register dan login/logout. Register hanya membuat akun Mahasiswa. Akun Admin dibuat lewat seeder/createsuperuser.
+2. CRUD profil mahasiswa termasuk upload foto profil.
+3. CRUD prestasi (nama, kategori, tingkat, penyelenggara, tahun, peringkat) dengan upload dokumen bukti.
+4. Upload dokumen PDF/JPG/PNG dengan validasi.
+5. Pengelompokan prestasi per kategori (tab atau filter di halaman prestasi dan portofolio).
+6. CRUD pengalaman organisasi.
+7. CRUD pelatihan dan seminar beserta sertifikat.
+8. Verifikasi oleh admin: antrean prestasi menunggu, aksi setujui/tolak dengan catatan, status tampil sebagai badge berwarna.
+9. Pencarian prestasi berdasarkan nama, NIM, kategori, tahun, atau kata kunci bebas.
+10. Halaman portofolio digital per mahasiswa (URL berbasis slug, ramah cetak) berisi profil, prestasi TERVERIFIKASI saja, organisasi, pelatihan, dan foto dokumentasi. Halaman ini bisa dibuka publik (tanpa login) supaya QR code berfungsi.
+11. Hak akses: Admin (kelola semua data, verifikasi, dashboard global, laporan) dan Mahasiswa (hanya data miliknya sendiri, tidak boleh mengakses/mengubah data mahasiswa lain lewat manipulasi URL). Terapkan mixin/decorator permission di setiap view.
+12. Language Switcher Indonesia/Inggris di navbar. Implementasi dengan sistem terjemahan sendiri (file dictionary Python + template tag, bahasa disimpan di session), BUKAN gettext. Seluruh teks UI, label form, pesan flash, dan judul halaman harus terjemahan lengkap, tidak boleh ada teks yang tertinggal satu bahasa.
+
+## Fitur tambahan (semua wajib, target nilai bonus penuh)
+a. Dashboard statistik: jumlah mahasiswa, total prestasi, prestasi per status, prestasi per kategori (kartu angka dan grafik). Admin melihat data global, mahasiswa melihat data pribadinya.
+b. Grafik pencapaian prestasi per tahun (Chart.js, line atau bar).
+c. Download/cetak portofolio mahasiswa dalam PDF (reportlab) dengan layout rapi: header, foto, profil, tabel prestasi, organisasi, pelatihan.
+d. QR Code di halaman portofolio yang mengarah ke URL publik portofolio (generate dengan qrcode, tampil di halaman dan di PDF).
+e. Pencarian dan filter gabungan berdasarkan program studi, kategori, dan tahun (bisa dikombinasikan dengan kata kunci).
+f. Ranking mahasiswa berdasarkan jumlah prestasi terverifikasi, dengan filter program studi dan periode tahun.
+g. Notifikasi di dalam aplikasi: otomatis dibuat ketika admin memverifikasi atau menolak prestasi; ikon lonceng dengan badge jumlah belum dibaca, halaman daftar notifikasi, tandai sudah dibaca.
+h. Bookmark/favorit portofolio mahasiswa (toggle tombol, halaman daftar favorit).
+i. Pagination di semua daftar (mahasiswa, prestasi, log, notifikasi, ranking) dengan query filter tetap terbawa antar halaman.
+j. Ekspor data prestasi ke Excel (.xlsx) mengikuti filter yang sedang aktif, dengan header terformat.
+k. Riwayat perubahan dan aktivitas: setiap create/update/delete/verifikasi tercatat di ActivityLog (simpan nilai lama dan baru untuk update), halaman riwayat untuk admin (semua) dan mahasiswa (milik sendiri).
+l. Upload foto dokumentasi kegiatan (multi file) dengan galeri di detail prestasi dan portofolio.
+m. Cetak laporan prestasi berdasarkan program studi atau periode (rentang tanggal) dalam PDF, khusus admin.
+
+## UI/UX
+
+### Arah desain: "Academic Ledger" (editorial akademik + presisi dokumen resmi)
+Jangan buat tampilan dashboard SaaS generik. Arah visualnya: halaman portofolio dan sertifikat harus terasa seperti **transkrip akademik resmi yang didesain ulang secara editorial** — bukan seperti dashboard startup. Anchor pembeda: kalau screenshot diambil tanpa logo, orang harus langsung mengenali ini sebagai dokumen akademik/kredensial resmi (lewat tabel bergaya ledger, cap/segel verifikasi, dan tipografi serif tebal di judul), bukan aplikasi CRUD biasa.
+
+**Tipografi** (via Google Fonts CDN, tanpa build step):
+- Display/heading: `Fraunces` (serif editorial, kontras tinggi) — dipakai di judul halaman, nama mahasiswa di portofolio, dan angka statistik besar di dashboard.
+- Body/UI: `Inter` HANYA untuk teks lari, atau ganti dengan `Source Sans 3` agar tidak terasa default — dipakai di label, tabel, form, navigasi.
+- Angka statistik dan NIM pakai tabular numerals (`font-variant-numeric: tabular-nums`) agar rapi saat sejajar di tabel/kartu.
+
+**Warna** (CSS custom properties di `base.html`, jangan hardcode hex di tempat lain):
+- `--color-ink: #1B2E23` (hijau tua hampir hitam, untuk teks & elemen utama — bukan hijau bootstrap generik)
+- `--color-parchment: #F6F1E6` (latar hangat seperti kertas sertifikat, pengganti putih polos)
+- `--color-seal: #A8322D` (merah segel, dipakai SANGAT terbatas: badge "Terverifikasi", cap QR, aksen verifikasi — bukan warna tombol utama)
+- `--color-accent: #2F6F4E` (hijau zaitun kampus, untuk tombol primer, link, sidebar aktif)
+- `--color-line: #D8CFB8` (garis pembatas tabel/kartu bernuansa parchment, pengganti border abu-abu default)
+- Status badge: menunggu = outline kuning tanah (`#B8872B`), terverifikasi = `--color-accent` solid dengan ikon cap, ditolak = `--color-seal` outline.
+
+**Komposisi & komponen kunci:**
+- Kartu statistik dashboard: angka besar pakai `Fraunces`, bukan kartu Bootstrap default — beri garis atas tebal 3px warna aksen sebagai pembeda, bukan shadow generik.
+- Tabel prestasi/ranking bergaya "ledger": garis horizontal tipis antar baris (bukan zebra-striping bawaan Bootstrap), nomor urut pakai tabular numerals, header tabel huruf kapital kecil dengan letter-spacing lebar.
+- Halaman portofolio publik: layout mirip sertifikat/transkrip — header dengan nama mahasiswa besar (`Fraunces`), garis pembatas dekoratif tipis di bawah nama, foto profil dalam frame persegi dengan border ganda tipis, QR code ditampilkan dalam kotak kecil berlabel "Pindai untuk verifikasi" di pojok kanan atas layaknya cap resmi.
+- Badge status terverifikasi memakai bentuk mirip cap/stempel (border ganda bulat atau heksagonal tipis) agar terasa seperti validasi resmi, bukan pill badge Bootstrap biasa.
+- Sidebar admin/mahasiswa: latar `--color-ink`, teks parchment, item aktif diberi garis kiri tebal warna aksen (bukan background highlight penuh).
+
+**Motion** (CSS-first, minim tapi berarti):
+- Satu transisi masuk halaman portofolio: fade+slide tipis 200ms saat elemen header muncul.
+- Hover tombol dan baris tabel: transisi warna/border 150ms, tidak ada animasi dekoratif berlebihan.
+- Toggle bookmark dan badge notifikasi: micro-animation scale singkat saat state berubah, agar terasa responsif tanpa ramai.
+
+**Dasar (tetap wajib):**
+Responsif (mobile, tablet, desktop) dengan arah desain di atas konsisten di semua breakpoint, navbar dan sidebar sesuai role, flash message bergaya catatan resmi (bukan alert Bootstrap polos — tetap pakai warna dari palet di atas), konfirmasi hapus lewat modal, empty state yang informatif dan sesuai nuansa (misal ikon dokumen kosong, bukan ilustrasi generik), error page 404/403 kustom yang tetap memakai tipografi dan palet "Academic Ledger", form dengan pesan error jelas. Gunakan komponen yang konsisten di semua halaman — definisikan utility class/partial template untuk kartu, badge, dan tabel agar tidak diulang-ulang secara inline.
+
+## Konvensi arsitektur frontend (per app Django)
+Catatan: proyek ini sengaja TIDAK memakai React/SPA/build step (lihat bagian Stack) — prinsip di bawah adalah adaptasi disiplin "feature module" dan "jangan bocor lintas batas" ke dunia Django template, bukan ajakan menambah framework JS.
+- Setiap app Django (`students`, `achievements`, `portfolio`, `dashboard`, `core`, `accounts`) adalah satu modul mandiri: `templates/{app}/`, `static/{app}/` (jika ada CSS/JS khusus app), `forms.py`, `urls.py`, dan `views.py` miliknya sendiri. Jangan taruh template satu app di folder app lain.
+- Tidak ada import langsung ke internal app lain (misal `achievements` mengimpor model/helper privat dari `students` tanpa lewat relasi FK atau fungsi publik). Kalau satu app butuh data dari app lain, akses lewat relasi model (FK/related_name) atau lewat fungsi util di `core/` yang memang diekspor untuk dipakai bersama.
+- Komponen UI yang dipakai berulang (kartu statistik, badge status, baris tabel ledger, pagination control) jadi **partial template** (`_stat_card.html`, `_status_badge.html`, `_pagination.html`, dst) yang di-`{% include %}` dengan context terdefinisi jelas — bukan HTML yang disalin-tempel di banyak halaman. Partial ini hidup di `templates/core/partials/` kalau dipakai 2+ app, atau di `templates/{app}/partials/` kalau hanya dipakai satu app (promosikan ke `core` baru setelah dipakai app kedua, jangan taruh di `core` dari awal "jaga-jaga").
+- Static file JS vanilla per app yang punya interaksi khusus (misal toggle bookmark, filter form) ditaruh di `static/{app}/js/{nama}.js`, satu file = satu tanggung jawab (contoh: `bookmark-toggle.js`, `filter-sticky.js`), bukan satu `main.js` raksasa untuk semua halaman.
+
+## Konvensi views, form, dan query (disiplin kode)
+- Satu view = satu tanggung jawab. Logic query yang kompleks (filter gabungan, agregasi ranking, rekap dashboard) dipindah ke **model manager custom** atau fungsi di `services.py` per app, dipanggil dari view — view tidak boleh berisi query mentah bertumpuk.
+- Semua form input WAJIB `ModelForm` dengan validasi di method `clean_<field>` atau `clean()` (contoh: validasi ekstensi/ukuran file di `AchievementDocumentForm.clean_file`, validasi NIM unik format di `StudentProfileForm.clean_nim`). Validasi JS di sisi klien boleh ada untuk UX instan, tapi tidak boleh jadi satu-satunya validasi — server selalu validasi ulang.
+- Semua query yang menampilkan list (daftar mahasiswa, prestasi, ranking, log, notifikasi) wajib pakai `select_related`/`prefetch_related` sesuai relasi yang diakses di template, untuk mencegah N+1 query. Ini dicek ulang sebagai checklist review di setiap milestone, bukan hanya catatan di awal.
+- Penamaan konsisten: view class-based pakai suffix sesuai peran (`AchievementListView`, `AchievementCreateView`, `AchievementVerifyView`), view function-based pakai verb jelas (`verify_achievement`, `export_achievements_excel`). Tidak mencampur gaya penamaan dalam satu app tanpa alasan.
+
+## Observability sisi server (pengganti analytics JS)
+Catatan: tidak ada analytics/tracking pihak ketiga di proyek ini — "observability" di sini berarti jejak aktivitas dan error yang bisa ditelusuri admin/dosen, bukan telemetry pengguna.
+- Setiap aksi penting (create/update/delete/verify/reject/login/export) dicatat ke `ActivityLog` dengan field `aksi` berupa **choices tetap** (constant di `core/constants.py`, misal `ACTION_CREATE`, `ACTION_VERIFY`, `ACTION_EXPORT`), bukan string bebas yang bisa typo — ini memperjelas model `ActivityLog` yang sudah ada di spec, bukan model baru.
+- Setiap write ke `ActivityLog` dibungkus try/except tipis: kegagalan menulis log TIDAK BOLEH membatalkan aksi utama user (misal verifikasi tetap tersimpan walau pencatatan log gagal) — tapi kegagalan itu sendiri dicatat lewat `logger.warning` Python standar, bukan diam-diam ditelan.
+- Pasang `logger.error`/`logger.warning` (modul `logging` bawaan Python, konfigurasi di `settings.py` agar tampil di console saat `DEBUG=True` dan ke file log saat produksi) pada titik rawan: upload file gagal validasi, generate PDF/Excel gagal, proses verifikasi/notifikasi gagal terkirim. Ini satu-satunya bentuk "observability" yang dibutuhkan — tidak perlu SDK analytics pihak ketiga.
+
+## Keamanan dan kualitas
+- CSRF aktif, password hashing bawaan, validasi upload ketat, nama file upload di-sanitasi, MEDIA dilayani hanya di mode DEBUG
+- Cegah IDOR: mahasiswa tidak bisa mengakses objek milik orang lain
+- Secret dan setting sensitif lewat .env (sediakan .env.example)
+- Kode rapi, ada docstring singkat di logika penting, tidak ada kode mati atau placeholder TODO
+- Tulis test untuk: permission per role, validasi upload, alur verifikasi + notifikasi, ranking, dan ekspor. Semua test harus lulus.
+
+## Data awal
+Buat management command `seed_demo` yang membuat: 1 admin (admin / Admin12345!), minimal 12 mahasiswa dari beberapa program studi FST (Teknik Informatika, Sistem Informasi, Matematika, Fisika, Kimia, Biologi, Agribisnis, Teknik Pertambangan), dan sekitar 60 prestasi dengan berbagai kategori, tahun, dan status, plus organisasi, pelatihan, dan notifikasi. Dokumen/foto demo boleh berupa gambar placeholder yang digenerate Pillow.
+
+## Cara kerja
+1. Masuk Plan mode dulu: tampilkan rencana struktur folder, skema database, dan urutan pengerjaan, tunggu persetujuan saya.
+2. Kerjakan bertahap per milestone: (1) setup + auth + role, (2) profil + prestasi + upload, (3) organisasi + pelatihan + verifikasi, (4) pencarian + portofolio + QR + PDF, (5) fitur tambahan sisanya, (6) i18n penuh, (7) polish + test.
+3. Setelah tiap milestone: jalankan `python manage.py check`, makemigrations, migrate, dan test. Perbaiki semua error sebelum lanjut. Jangan bilang selesai sebelum benar-benar dijalankan dan lolos.
+4. Verifikasi akhir: jalankan server, lalu telusuri checklist fitur utama 1-12 dan tambahan a-m satu per satu dan laporkan statusnya dengan jujur. Fitur yang belum jalan harus diperbaiki, bukan dilewati.
+5. Buat README.md (cara setup di Windows: venv, install, migrate, seed_demo, runserver, akun demo) dan DEVELOPMENT_LOG.md yang mencatat tiap tahap pengerjaan (perintah yang dijalankan, file yang dibuat, alasan desain). Log ini akan saya pakai untuk menyusun modul tutorial nanti.
+6. Jika ada keputusan yang ambigu, pilih opsi paling sederhana yang memenuhi spesifikasi dan catat di log, jangan berhenti bertanya untuk hal kecil.

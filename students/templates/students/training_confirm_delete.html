@@ -1,0 +1,22 @@
+{% extends "base.html" %}
+{% load i18n_tags %}
+
+{% block title %}{% trans "action_confirm_delete" %}{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+  <div class="col-md-6">
+    <div class="ledger-card ledger-card-accent p-4">
+      <h1 class="h4 mb-2">{% trans "action_confirm_delete" %}</h1>
+      <div class="ledger-section-divider mb-3"></div>
+      <p>{% trans "action_confirm_delete_text" %}</p>
+      <p class="fw-semibold">{{ object.name }}</p>
+      <form method="post" class="d-flex gap-2">
+        {% csrf_token %}
+        <button type="submit" class="btn btn-ledger-seal">{% trans "action_delete" %}</button>
+        <a href="{% url 'students:training_list' %}" class="btn btn-outline-secondary">{% trans "action_cancel" %}</a>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}

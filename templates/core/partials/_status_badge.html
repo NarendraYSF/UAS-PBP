@@ -1,0 +1,8 @@
+{% load display_tags %}
+{% if status == "terverifikasi" %}
+  <span class="badge-stamp badge-verified"><i class="bi bi-patch-check-fill"></i> {% status_label status %}</span>
+{% elif status == "ditolak" %}
+  <span class="badge-stamp badge-rejected"><i class="bi bi-x-circle"></i> {% status_label status %}</span>
+{% else %}
+  <span class="badge-stamp badge-pending"><i class="bi bi-hourglass-split"></i> {% status_label status %}</span>
+{% endif %}

@@ -1,0 +1,211 @@
+{% extends "base.html" %}
+{% load i18n_tags %}{% load display_tags %}
+
+{% block title %}{{ achievement.name }}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
+  <div>
+    <h1 class="h3 mb-1">{{ achievement.name }}</h1>
+    <div class="ledger-section-divider"></div>
+  </div>
+  <div class="d-flex gap-2 flex-wrap">
+    <a href="{% url 'achievements:achievement_list' %}" class="btn btn-sm btn-outline-secondary">
+      <i class="bi bi-arrow-left me-1"></i>{% trans "action_back" %}
+    </a>
+    {% if can_manage %}
+      <a href="{% url 'achievements:achievement_update' achievement.pk %}" class="btn btn-sm btn-ledger-outline">
+        <i class="bi bi-pencil me-1"></i>{% trans "action_edit" %}
+      </a>
+      <button type="button"
+              class="btn btn-sm btn-ledger-seal"
+              data-bs-toggle="modal"
+              data-bs-target="#ledgerDeleteModal"
+              data-delete-url="{% url 'achievements:achievement_delete' achievement.pk %}"
+              data-delete-name="{{ achievement.name }}">
+        <i class="bi bi-trash me-1"></i>{% trans "action_delete" %}
+      </button>
+    {% endif %}
+  </div>
+</div>
+
+<div class="row g-4 mt-1">
+  <div class="col-lg-8">
+    <div class="ledger-card ledger-card-accent p-4 mb-4">
+      <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
+        <div>
+          <div class="small text-uppercase text-muted" style="letter-spacing: 0.06em;">{% trans "achievement_info" %}</div>
+          <div class="fw-semibold">{{ achievement.student.full_name }} (<span class="tabular-nums">{{ achievement.student.nim }}</span>) &middot; {% prodi_label achievement.student.prodi %}</div>
+        </div>
+        {% include "core/partials/_status_badge.html" with status=achievement.status %}
+      </div>
+
+      <dl class="row mb-0 small">
+        <dt class="col-sm-4 text-muted">{% trans "achievement_category" %}</dt>
+        <dd class="col-sm-8">{% category_label achievement.category %}</dd>
+
+        <dt class="col-sm-4 text-muted">{% trans "achievement_level" %}</dt>
+        <dd class="col-sm-8">{% level_label achievement.level %}</dd>
+
+        <dt class="col-sm-4 text-muted">{% trans "achievement_organizer" %}</dt>
+        <dd class="col-sm-8">{{ achievement.organizer }}</dd>
+
+        <dt class="col-sm-4 text-muted">{% trans "achievement_year" %}</dt>
+        <dd class="col-sm-8 tabular-nums">{{ achievement.year }}</dd>
+
+        <dt class="col-sm-4 text-muted">{% trans "achievement_event_date" %}</dt>
+        <dd class="col-sm-8 tabular-nums">{{ achievement.event_date|date:"d M Y"|default:"-" }}</dd>
+
+        <dt class="col-sm-4 text-muted">{% trans "achievement_rank" %}</dt>
+        <dd class="col-sm-8">{{ achievement.rank|default:"-" }}</dd>
+
+        <dt class="col-sm-4 text-muted">{% trans "achievement_description" %}</dt>
+        <dd class="col-sm-8">{{ achievement.description|default:"-"|linebreaksbr }}</dd>
+
+        {% if achievement.verified_by %}
+        <dt class="col-sm-4 text-muted">{% trans "achievement_verified_by" %}</dt>
+        <dd class="col-sm-8">{{ achievement.verified_by.username }} (<span class="tabular-nums">{{ achievement.verified_at|date:"d M Y H:i" }}</span>)</dd>
+        {% endif %}
+
+        {% if achievement.admin_note %}
+        <dt class="col-sm-4 text-muted">{% trans "achievement_admin_note" %}</dt>
+        <dd class="col-sm-8"><div class="ledger-alert p-2">{{ achievement.admin_note }}</div></dd>
+        {% endif %}
+      </dl>
+    </div>
+
+    <!-- Supporting Documents -->
+    <div class="ledger-card p-4 mb-4">
+      <h2 class="h5 mb-3">{% trans "section_documents" %}</h2>
+      {% if achievement.documents.all %}
+        <ul class="list-group list-group-flush mb-3">
+          {% for doc in achievement.documents.all %}
+          <li class="list-group-item d-flex justify-content-between align-items-center px-0" style="border-color: var(--color-line);">
+            <div>
+              <i class="bi bi-file-earmark-text me-2"></i>
+              <a href="{{ doc.file.url }}" target="_blank" rel="noopener" class="fw-semibold text-decoration-none">
+                {{ doc.caption|default:doc.file.name }}
+              </a>
+              <div class="small text-muted tabular-nums">{{ doc.uploaded_at|date:"d M Y H:i" }}</div>
+            </div>
+            {% if can_manage %}
+            <button type="button"
+                    class="btn btn-sm btn-ledger-seal"
+                    data-bs-toggle="modal"
+                    data-bs-target="#ledgerDeleteModal"
+                    data-delete-url="{% url 'achievements:document_delete' achievement.pk doc.pk %}"
+                    data-delete-name="{{ doc.caption|default:doc.file.name }}">
+              <i class="bi bi-trash"></i>
+            </button>
+            {% endif %}
+          </li>
+          {% endfor %}
+        </ul>
+      {% else %}
+        <p class="small text-muted mb-3">{% trans "no_documents" %}</p>
+      {% endif %}
+
+      {% if can_manage %}
+      <form method="post" action="{% url 'achievements:document_add' achievement.pk %}" enctype="multipart/form-data" class="border-top pt-3" style="border-color: var(--color-line) !important;">
+        {% csrf_token %}
+        <h3 class="h6 mb-2">{% trans "achievement_upload_document" %}</h3>
+        <div class="row g-2 align-items-end">
+          <div class="col-md-5">
+            <label class="form-label small mb-1" for="{{ document_form.file.id_for_label }}">{% trans "field_file" %}</label>
+            {{ document_form.file }}
+          </div>
+          <div class="col-md-5">
+            <label class="form-label small mb-1" for="{{ document_form.caption.id_for_label }}">{% trans "field_caption" %}</label>
+            {{ document_form.caption }}
+          </div>
+          <div class="col-md-2">
+            <button type="submit" class="btn btn-sm btn-ledger-primary w-100">{% trans "action_add" %}</button>
+          </div>
+        </div>
+        <div class="form-text">{% trans "achievement_documents_help" %}</div>
+      </form>
+      {% endif %}
+    </div>
+
+    <!-- Documentation Photos Gallery -->
+    <div class="ledger-card p-4">
+      <h2 class="h5 mb-3">{% trans "section_photos" %}</h2>
+      {% if achievement.photos.all %}
+        <div class="row g-3 mb-3">
+          {% for photo in achievement.photos.all %}
+          <div class="col-sm-6 col-md-4">
+            <div class="ledger-card h-100 p-2">
+              <a href="{{ photo.image.url }}" target="_blank" rel="noopener">
+                <img src="{{ photo.image.url }}" alt="{{ photo.caption|default:achievement.name }}" class="gallery-thumb mb-2">
+              </a>
+              <div class="d-flex justify-content-between align-items-center gap-1">
+                <span class="small text-truncate">{{ photo.caption|default:"-" }}</span>
+                {% if can_manage %}
+                <button type="button"
+                        class="btn btn-sm btn-ledger-seal py-0 px-2"
+                        data-bs-toggle="modal"
+                        data-bs-target="#ledgerDeleteModal"
+                        data-delete-url="{% url 'achievements:photo_delete' achievement.pk photo.pk %}"
+                        data-delete-name="{{ photo.caption|default:photo.image.name }}">
+                  <i class="bi bi-trash"></i>
+                </button>
+                {% endif %}
+              </div>
+            </div>
+          </div>
+          {% endfor %}
+        </div>
+      {% else %}
+        <p class="small text-muted mb-3">{% trans "no_photos" %}</p>
+      {% endif %}
+
+      {% if can_manage %}
+      <form method="post" action="{% url 'achievements:photo_add' achievement.pk %}" enctype="multipart/form-data" class="border-top pt-3" style="border-color: var(--color-line) !important;">
+        {% csrf_token %}
+        <h3 class="h6 mb-2">{% trans "achievement_upload_photo" %}</h3>
+        <div class="row g-2 align-items-end">
+          <div class="col-md-5">
+            <label class="form-label small mb-1" for="{{ photo_form.images.id_for_label }}">{% trans "field_image" %}</label>
+            {{ photo_form.images }}
+          </div>
+          <div class="col-md-5">
+            <label class="form-label small mb-1" for="id_photo_caption">{% trans "field_caption" %}</label>
+            <input type="text" name="caption" id="id_photo_caption" class="form-control form-control-sm">
+          </div>
+          <div class="col-md-2">
+            <button type="submit" class="btn btn-sm btn-ledger-primary w-100">{% trans "action_add" %}</button>
+          </div>
+        </div>
+        <div class="form-text">{% trans "upload_multiple_help" %} ({% trans "profile_photo_help" %})</div>
+      </form>
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Admin Verification Sidebar Panel -->
+  {% if user.is_staff %}
+  <div class="col-lg-4">
+    <div class="ledger-card ledger-card-accent p-4">
+      <h2 class="h5 mb-2">{% trans "achievement_review_panel" %}</h2>
+      <div class="ledger-section-divider mb-3"></div>
+      <form method="post" action="{% url 'achievements:achievement_verify' achievement.pk %}">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{% url 'achievements:achievement_detail' achievement.pk %}">
+        <div class="mb-3">
+          <label class="form-label small fw-semibold" for="id_admin_note">{% trans "achievement_admin_note" %}</label>
+          <textarea name="admin_note" id="id_admin_note" rows="4" class="form-control form-control-sm" placeholder="{% trans 'achievement_note_placeholder' %}">{{ achievement.admin_note }}</textarea>
+        </div>
+        <div class="d-grid gap-2">
+          <button type="submit" name="action" value="approve" class="btn btn-ledger-primary">
+            <i class="bi bi-patch-check me-1"></i>{% trans "action_approve" %}
+          </button>
+          <button type="submit" name="action" value="reject" class="btn btn-ledger-seal">
+            <i class="bi bi-x-circle me-1"></i>{% trans "action_reject" %}
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+  {% endif %}
+</div>
+{% endblock %}

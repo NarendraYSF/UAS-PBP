@@ -1,0 +1,257 @@
+{% extends "base.html" %}
+{% load i18n_tags %}{% load display_tags %}{% load static %}
+
+{% block title %}{{ student.full_name }} &middot; {% trans "portfolio_title" %}{% endblock %}
+
+{% block content %}
+<!-- Top action bar (hidden on print) -->
+<div class="d-flex justify-content-between align-items-center mb-3 flex-wrap gap-2 no-print">
+  <div class="d-flex gap-2 flex-wrap">
+    {% if user.is_authenticated %}
+      <a href="{% url 'portfolio:ranking' %}" class="btn btn-sm btn-outline-secondary">
+        <i class="bi bi-arrow-left me-1"></i>{% trans "nav_ranking" %}
+      </a>
+    {% endif %}
+  </div>
+  <div class="d-flex gap-2 flex-wrap">
+    {% if user.is_authenticated %}
+      <form method="post" action="{% url 'portfolio:toggle_bookmark' student.slug %}" class="d-inline js-bookmark-form">
+        {% csrf_token %}
+        <input type="hidden" name="next" value="{{ request.get_full_path }}">
+        <button type="submit"
+                class="btn btn-sm btn-ledger-outline bookmark-toggle {% if is_bookmarked %}is-active{% endif %}"
+                data-label-bookmark="{% trans 'action_bookmark' %}"
+                data-label-unbookmark="{% trans 'action_unbookmark' %}">
+          <i class="bi {% if is_bookmarked %}bi-bookmark-fill{% else %}bi-bookmark{% endif %} me-1"></i>
+          <span>{% if is_bookmarked %}{% trans "action_unbookmark" %}{% else %}{% trans "action_bookmark" %}{% endif %}</span>
+        </button>
+      </form>
+    {% else %}
+      <a href="{% url 'accounts:login' %}?next={{ request.path }}" class="btn btn-sm btn-outline-secondary">
+        <i class="bi bi-bookmark me-1"></i>{% trans "bookmark_login_required" %}
+      </a>
+    {% endif %}
+    <button type="button" class="btn btn-sm btn-outline-secondary" id="copyPortfolioLinkBtn" data-url="{{ portfolio_url }}" data-copied-label="{% trans 'portfolio_copied' %}" data-default-label="{% trans 'portfolio_copy_link' %}">
+      <i class="bi bi-link-45deg me-1"></i><span>{% trans "portfolio_copy_link" %}</span>
+    </button>
+    <button type="button" class="btn btn-sm btn-outline-secondary" id="printPortfolioBtn">
+      <i class="bi bi-printer me-1"></i>{% trans "action_print" %}
+    </button>
+    <a href="{% url 'portfolio:portfolio_pdf' student.slug %}" class="btn btn-sm btn-ledger-primary">
+      <i class="bi bi-file-earmark-pdf me-1"></i>{% trans "portfolio_download_pdf" %}
+    </a>
+  </div>
+</div>
+
+<!-- Official Academic Ledger Sheet -->
+<div class="portfolio-sheet">
+  <div class="row align-items-start g-3 mb-2">
+    <div class="col-md-9">
+      <div class="small text-uppercase fw-semibold" style="color: var(--color-accent); letter-spacing: 0.1em;">
+        {% trans "portfolio_issued_by" %}
+      </div>
+      <div class="small text-muted text-uppercase" style="letter-spacing: 0.06em;">
+        {% trans "portfolio_transcript_label" %}
+      </div>
+    </div>
+    <div class="col-md-3 text-md-end">
+      <div class="portfolio-qr-box">
+        <img src="{% url 'portfolio:portfolio_qr' student.slug %}" alt="QR {{ student.nim }}" width="86" height="86" class="d-block mx-auto mb-1">
+        <div>{% trans "portfolio_scan_to_verify" %}</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Centered editorial header with double-bordered square photo -->
+  <div class="portfolio-header">
+    <div class="portfolio-photo-frame mb-3">
+      <div class="portfolio-photo-frame-inner d-flex align-items-center justify-content-center" style="background-color: var(--color-parchment);">
+        {% if student.photo %}
+          <img src="{{ student.photo.url }}" alt="{{ student.full_name }}">
+        {% else %}
+          <i class="bi bi-person fs-1 opacity-50"></i>
+        {% endif %}
+      </div>
+    </div>
+    <h1>{{ student.full_name }}</h1>
+    <div class="portfolio-divider"></div>
+    <p class="mb-1 fw-semibold">
+      <span class="tabular-nums">{{ student.nim }}</span> &middot; {% prodi_label student.prodi %} &middot; {{ student.fakultas }}
+    </p>
+    <p class="small text-muted mb-2">
+      {{ student.email }}{% if student.phone %} &middot; <span class="tabular-nums">{{ student.phone }}</span>{% endif %}
+    </p>
+    {% if student.bio %}
+      <p class="mx-auto mb-0 small" style="max-width: 640px;">{{ student.bio }}</p>
+    {% endif %}
+  </div>
+
+  <hr style="border-color: var(--color-line); opacity: 1;">
+
+  <!-- Verified Achievements Section with Category Tabs -->
+  <section class="mt-4 mb-5">
+    <div class="d-flex justify-content-between align-items-end flex-wrap gap-2 mb-3">
+      <div>
+        <h2 class="h4 mb-1">{% trans "portfolio_achievements" %}</h2>
+        <div class="small text-muted">{% trans "portfolio_verified_only_note" %}</div>
+      </div>
+      <span class="badge-stamp badge-verified tabular-nums">
+        <i class="bi bi-patch-check-fill"></i> {{ verified_total }} {% trans "status_terverifikasi" %}
+      </span>
+    </div>
+
+    <ul class="nav ledger-tabs flex-wrap gap-1 mb-3 no-print">
+      <li class="nav-item">
+        <a class="nav-link {% if not selected_category %}active{% endif %}" href="?">{% trans "tab_all" %}</a>
+      </li>
+      {% for code, _label in categories %}
+      <li class="nav-item">
+        <a class="nav-link {% if selected_category == code %}active{% endif %}" href="?category={{ code }}">{% category_label code %}</a>
+      </li>
+      {% endfor %}
+    </ul>
+
+    {% if achievements %}
+      <div class="table-responsive">
+        <table class="table-ledger">
+          <thead>
+            <tr>
+              <th class="col-num">#</th>
+              <th>{% trans "achievement_name" %}</th>
+              <th>{% trans "achievement_category" %}</th>
+              <th>{% trans "achievement_level" %}</th>
+              <th>{% trans "achievement_organizer" %}</th>
+              <th>{% trans "achievement_year" %}</th>
+              <th>{% trans "achievement_rank" %}</th>
+            </tr>
+          </thead>
+          <tbody>
+            {% for ach in achievements %}
+            <tr>
+              <td class="col-num">{{ forloop.counter }}</td>
+              <td>
+                <div class="fw-semibold">{{ ach.name }}</div>
+                {% if ach.description %}<div class="small text-muted">{{ ach.description }}</div>{% endif %}
+              </td>
+              <td>{% category_label ach.category %}</td>
+              <td>{% level_label ach.level %}</td>
+              <td>{{ ach.organizer }}</td>
+              <td class="tabular-nums">{{ ach.year }}</td>
+              <td>{{ ach.rank|default:"-" }}</td>
+            </tr>
+            {% endfor %}
+          </tbody>
+        </table>
+      </div>
+    {% else %}
+      {% include "core/partials/_empty_state.html" with icon="bi-trophy" message_key="portfolio_empty_achievement" %}
+    {% endif %}
+  </section>
+
+  <!-- Organizations & Trainings -->
+  <div class="row g-4 mb-5">
+    <div class="col-lg-6">
+      <h2 class="h4 mb-2">{% trans "portfolio_organizations" %}</h2>
+      <div class="ledger-section-divider mb-3"></div>
+      {% if organizations %}
+        <div class="table-responsive">
+          <table class="table-ledger">
+            <thead>
+              <tr>
+                <th class="col-num">#</th>
+                <th>{% trans "organization_name" %}</th>
+                <th>{% trans "organization_position" %}</th>
+                <th>{% trans "organization_period_start" %}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for org in organizations %}
+              <tr>
+                <td class="col-num">{{ forloop.counter }}</td>
+                <td>
+                  <div class="fw-semibold">{{ org.name }}</div>
+                  {% if org.description %}<div class="small text-muted">{{ org.description }}</div>{% endif %}
+                </td>
+                <td>{{ org.position }}</td>
+                <td class="tabular-nums small text-nowrap">
+                  {{ org.period_start|date:"M Y" }} – {% if org.period_end %}{{ org.period_end|date:"M Y" }}{% else %}{% trans "organization_present" %}{% endif %}
+                </td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        {% include "core/partials/_empty_state.html" with icon="bi-diagram-3" message_key="portfolio_empty_org" %}
+      {% endif %}
+    </div>
+
+    <div class="col-lg-6">
+      <h2 class="h4 mb-2">{% trans "portfolio_trainings" %}</h2>
+      <div class="ledger-section-divider mb-3"></div>
+      {% if trainings %}
+        <div class="table-responsive">
+          <table class="table-ledger">
+            <thead>
+              <tr>
+                <th class="col-num">#</th>
+                <th>{% trans "training_name" %}</th>
+                <th>{% trans "training_type" %}</th>
+                <th>{% trans "training_date" %}</th>
+              </tr>
+            </thead>
+            <tbody>
+              {% for tr in trainings %}
+              <tr>
+                <td class="col-num">{{ forloop.counter }}</td>
+                <td>
+                  <div class="fw-semibold">{{ tr.name }}</div>
+                  <div class="small text-muted">
+                    {{ tr.organizer }}
+                    {% if tr.certificate_file %}
+                      &middot; <a href="{{ tr.certificate_file.url }}" target="_blank" rel="noopener" class="no-print">{% trans "training_view_certificate" %}</a>
+                    {% endif %}
+                  </div>
+                </td>
+                <td>{% training_type_label tr.jenis %}</td>
+                <td class="tabular-nums small text-nowrap">{{ tr.date|date:"d M Y" }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        {% include "core/partials/_empty_state.html" with icon="bi-award" message_key="portfolio_empty_training" %}
+      {% endif %}
+    </div>
+  </div>
+
+  <!-- Documentation Gallery -->
+  <section>
+    <h2 class="h4 mb-2">{% trans "portfolio_gallery" %}</h2>
+    <div class="ledger-section-divider mb-3"></div>
+    {% if photos %}
+      <div class="row g-3">
+        {% for photo in photos %}
+        <div class="col-sm-6 col-md-4 col-lg-3">
+          <div class="ledger-card p-2 h-100">
+            <a href="{{ photo.image.url }}" target="_blank" rel="noopener">
+              <img src="{{ photo.image.url }}" alt="{{ photo.caption|default:photo.achievement.name }}" class="gallery-thumb mb-2">
+            </a>
+            <div class="small fw-semibold">{{ photo.achievement.name }}</div>
+            {% if photo.caption %}<div class="small text-muted">{{ photo.caption }}</div>{% endif %}
+          </div>
+        </div>
+        {% endfor %}
+      </div>
+    {% else %}
+      {% include "core/partials/_empty_state.html" with icon="bi-images" message_key="no_photos" %}
+    {% endif %}
+  </section>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'portfolio/js/bookmark-toggle.js' %}"></script>
+<script src="{% static 'portfolio/js/portfolio-actions.js' %}"></script>
+{% endblock %}

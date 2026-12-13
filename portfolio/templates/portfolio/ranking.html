@@ -1,0 +1,97 @@
+{% extends "base.html" %}
+{% load i18n_tags %}{% load display_tags %}{% load static %}
+
+{% block title %}{% trans "ranking_title" %}{% endblock %}
+
+{% block content %}
+<div class="mb-2">
+  <h1 class="h3 mb-1">{% trans "ranking_title" %}</h1>
+  <div class="ledger-section-divider"></div>
+</div>
+
+<form method="get" class="ledger-card p-3 mb-4 mt-3">
+  <div class="row g-2 align-items-end">
+    <div class="col-md-4">
+      <label class="form-label small mb-1">{% trans "action_search" %}</label>
+      <input type="text" name="q" value="{{ filters.q }}" class="form-control form-control-sm" placeholder="{% trans 'search_placeholder' %}">
+    </div>
+    <div class="col-md-3">
+      <label class="form-label small mb-1">{% trans "filter_prodi" %}</label>
+      <select name="prodi" class="form-select form-select-sm">
+        <option value="">{% trans "filter_all" %}</option>
+        {% for code, _label in prodis %}
+          <option value="{{ code }}" {% if filters.prodi == code %}selected{% endif %}>{% prodi_label code %}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2">
+      <label class="form-label small mb-1">{% trans "ranking_filter_period" %}</label>
+      <select name="year" class="form-select form-select-sm">
+        <option value="">{% trans "ranking_all_years" %}</option>
+        {% for yr in years %}
+          <option value="{{ yr }}" {% if filters.year == yr|stringformat:"s" %}selected{% endif %}>{{ yr }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-3 d-flex gap-2">
+      <button type="submit" class="btn btn-sm btn-ledger-primary flex-grow-1">{% trans "filter_apply" %}</button>
+      <a href="{% url 'portfolio:ranking' %}" class="btn btn-sm btn-outline-secondary">{% trans "filter_reset" %}</a>
+    </div>
+  </div>
+</form>
+
+{% if students %}
+  <div class="table-responsive ledger-card">
+    <table class="table-ledger">
+      <thead>
+        <tr>
+          <th class="col-num">{% trans "ranking_rank_col" %}</th>
+          <th>{% trans "ranking_name_col" %}</th>
+          <th>{% trans "ranking_nim_col" %}</th>
+          <th>{% trans "ranking_prodi_col" %}</th>
+          <th class="text-end">{% trans "ranking_count_col" %}</th>
+          <th class="text-end"></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for student in students %}
+        <tr>
+          <td class="col-num fw-bold">#{{ page_obj.start_index|add:forloop.counter0 }}</td>
+          <td>
+            <a href="{% url 'portfolio:public_portfolio' student.slug %}" class="fw-semibold text-decoration-none">
+              {{ student.full_name }}
+            </a>
+          </td>
+          <td class="tabular-nums">{{ student.nim }}</td>
+          <td>{% prodi_label student.prodi %}</td>
+          <td class="text-end tabular-nums fw-bold">{{ student.verified_count }}</td>
+          <td class="text-end text-nowrap">
+            <a href="{% url 'portfolio:public_portfolio' student.slug %}" class="btn btn-sm btn-ledger-outline">
+              <i class="bi bi-journal-text me-1"></i>{% trans "ranking_view_portfolio" %}
+            </a>
+            <form method="post" action="{% url 'portfolio:toggle_bookmark' student.slug %}" class="d-inline js-bookmark-form">
+              {% csrf_token %}
+              <input type="hidden" name="next" value="{{ request.get_full_path }}">
+              <button type="submit"
+                      class="btn btn-sm btn-outline-secondary bookmark-toggle {% if student.pk in bookmarked_ids %}is-active{% endif %}"
+                      data-label-bookmark="{% trans 'action_bookmark' %}"
+                      data-label-unbookmark="{% trans 'action_unbookmark' %}"
+                      title="{% if student.pk in bookmarked_ids %}{% trans 'action_unbookmark' %}{% else %}{% trans 'action_bookmark' %}{% endif %}">
+                <i class="bi {% if student.pk in bookmarked_ids %}bi-bookmark-fill{% else %}bi-bookmark{% endif %}"></i>
+              </button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% include "core/partials/_pagination.html" %}
+{% else %}
+  {% include "core/partials/_empty_state.html" with icon="bi-bar-chart-steps" message_key="ranking_empty" %}
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'portfolio/js/bookmark-toggle.js' %}"></script>
+{% endblock %}

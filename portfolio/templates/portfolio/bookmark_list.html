@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% load i18n_tags %}{% load display_tags %}{% load static %}
+
+{% block title %}{% trans "bookmark_list_title" %}{% endblock %}
+
+{% block content %}
+<div class="mb-2">
+  <h1 class="h3 mb-1">{% trans "bookmark_list_title" %}</h1>
+  <div class="ledger-section-divider"></div>
+</div>
+
+{% if bookmarks %}
+  <div class="table-responsive ledger-card mt-3">
+    <table class="table-ledger">
+      <thead>
+        <tr>
+          <th class="col-num">#</th>
+          <th>{% trans "student_full_name" %}</th>
+          <th>{% trans "student_nim" %}</th>
+          <th>{% trans "student_prodi" %}</th>
+          <th class="text-end">{% trans "student_verified_count" %}</th>
+          <th class="text-end"></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for bm in bookmarks %}
+        <tr>
+          <td class="col-num">{{ page_obj.start_index|add:forloop.counter0 }}</td>
+          <td>
+            <a href="{% url 'portfolio:public_portfolio' bm.student.slug %}" class="fw-semibold text-decoration-none">
+              {{ bm.student.full_name }}
+            </a>
+          </td>
+          <td class="tabular-nums">{{ bm.student.nim }}</td>
+          <td>{% prodi_label bm.student.prodi %}</td>
+          <td class="text-end tabular-nums fw-bold">{{ bm.verified_count }}</td>
+          <td class="text-end text-nowrap">
+            <a href="{% url 'portfolio:public_portfolio' bm.student.slug %}" class="btn btn-sm btn-ledger-outline">
+              <i class="bi bi-journal-text me-1"></i>{% trans "student_view_portfolio" %}
+            </a>
+            <form method="post" action="{% url 'portfolio:toggle_bookmark' bm.student.slug %}" class="d-inline">
+              {% csrf_token %}
+              <input type="hidden" name="next" value="{{ request.get_full_path }}">
+              <button type="submit" class="btn btn-sm btn-ledger-seal" title="{% trans 'action_unbookmark' %}">
+                <i class="bi bi-bookmark-dash"></i>
+              </button>
+            </form>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% include "core/partials/_pagination.html" %}
+{% else %}
+  {% include "core/partials/_empty_state.html" with icon="bi-bookmark" message_key="bookmark_empty" %}
+{% endif %}
+{% endblock %}

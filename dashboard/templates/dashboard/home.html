@@ -1,0 +1,199 @@
+{% extends "base.html" %}
+{% load i18n_tags %}{% load display_tags %}{% load static %}
+
+{% block title %}{% trans "dashboard_title" %}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
+  <div>
+    <h1 class="h3 mb-1">{% trans "dashboard_title" %}</h1>
+    <div class="small text-muted">
+      {% if is_admin %}{% trans "dashboard_welcome_admin" %}{% else %}{% trans "dashboard_welcome_student" %}{% endif %}
+    </div>
+    <div class="ledger-section-divider mt-2"></div>
+  </div>
+  <div class="d-flex gap-2 flex-wrap">
+    {% if is_admin %}
+      <a href="{% url 'achievements:verification_queue' %}" class="btn btn-sm btn-ledger-outline">
+        <i class="bi bi-patch-check me-1"></i>{% trans "nav_verification" %}
+      </a>
+      <a href="{% url 'dashboard:reports' %}" class="btn btn-sm btn-ledger-primary">
+        <i class="bi bi-file-earmark-pdf me-1"></i>{% trans "nav_reports" %}
+      </a>
+    {% else %}
+      <a href="{% url 'achievements:achievement_create' %}" class="btn btn-sm btn-ledger-primary">
+        <i class="bi bi-plus-lg me-1"></i>{% trans "achievement_add_title" %}
+      </a>
+      {% if student_profile %}
+        <a href="{% url 'portfolio:public_portfolio' student_profile.slug %}" class="btn btn-sm btn-ledger-outline">
+          <i class="bi bi-journal-richtext me-1"></i>{% trans "student_view_portfolio" %}
+        </a>
+      {% endif %}
+    {% endif %}
+  </div>
+</div>
+
+<!-- Stat Cards Row -->
+<div class="row g-3 mt-1 mb-4">
+  {% if is_admin %}
+  <div class="col-6 col-md-4 col-xl">
+    {% include "core/partials/_stat_card.html" with label_key="dashboard_total_students" value=total_students icon="bi-people" %}
+  </div>
+  {% endif %}
+  <div class="col-6 col-md-4 col-xl">
+    {% if is_admin %}
+      {% include "core/partials/_stat_card.html" with label_key="dashboard_total_achievements" value=total_achievements icon="bi-trophy" %}
+    {% else %}
+      {% include "core/partials/_stat_card.html" with label_key="dashboard_my_achievements" value=total_achievements icon="bi-trophy" %}
+    {% endif %}
+  </div>
+  <div class="col-6 col-md-4 col-xl">
+    {% include "core/partials/_stat_card.html" with label_key="dashboard_pending" value=pending_count icon="bi-hourglass-split" accent_color="var(--color-ochre)" %}
+  </div>
+  <div class="col-6 col-md-4 col-xl">
+    {% include "core/partials/_stat_card.html" with label_key="dashboard_verified" value=verified_count icon="bi-patch-check" accent_color="var(--color-accent)" %}
+  </div>
+  <div class="col-6 col-md-4 col-xl">
+    {% include "core/partials/_stat_card.html" with label_key="dashboard_rejected" value=rejected_count icon="bi-x-circle" accent_color="var(--color-seal)" %}
+  </div>
+</div>
+
+<!-- Charts Row -->
+<div class="row g-4 mb-4">
+  <div class="col-lg-6">
+    <div class="ledger-card ledger-card-accent p-4 h-100">
+      <h2 class="h5 mb-3">{% trans "dashboard_by_category" %}</h2>
+      {% if has_category_data %}
+        <div style="height: 280px; position: relative;">
+          <canvas id="categoryChart"></canvas>
+        </div>
+      {% else %}
+        {% include "core/partials/_empty_state.html" with icon="bi-pie-chart" message_key="dashboard_no_chart_data" %}
+      {% endif %}
+    </div>
+  </div>
+  <div class="col-lg-6">
+    <div class="ledger-card ledger-card-accent p-4 h-100">
+      <h2 class="h5 mb-3">{% trans "dashboard_by_year" %}</h2>
+      {% if has_year_data %}
+        <div style="height: 280px; position: relative;">
+          <canvas id="yearChart"></canvas>
+        </div>
+      {% else %}
+        {% include "core/partials/_empty_state.html" with icon="bi-graph-up" message_key="dashboard_no_chart_data" %}
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+{% if is_admin and prodi_chart_data %}
+<div class="row g-4 mb-4">
+  <div class="col-12">
+    <div class="ledger-card p-4">
+      <h2 class="h5 mb-3">{% trans "dashboard_by_prodi" %}</h2>
+      <div style="height: 240px; position: relative;">
+        <canvas id="prodiChart"></canvas>
+      </div>
+    </div>
+  </div>
+</div>
+{% endif %}
+
+<!-- Recent Operational Tables -->
+<div class="row g-4">
+  <div class="col-lg-6">
+    <div class="ledger-card p-3 h-100">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <h3 class="h6 mb-0 text-uppercase" style="letter-spacing: 0.06em;">
+          {% if is_admin %}{% trans "dashboard_recent_pending" %}{% else %}{% trans "dashboard_recent_achievements" %}{% endif %}
+        </h3>
+        {% if is_admin %}
+          <a href="{% url 'achievements:verification_queue' %}" class="small text-decoration-none">{% trans "dashboard_view_all" %}</a>
+        {% else %}
+          <a href="{% url 'achievements:achievement_list' %}" class="small text-decoration-none">{% trans "dashboard_view_all" %}</a>
+        {% endif %}
+      </div>
+      {% if is_admin %}
+        {% if recent_pending %}
+          <div class="table-responsive">
+            <table class="table-ledger">
+              <tbody>
+                {% for ach in recent_pending %}
+                <tr>
+                  <td>
+                    <a href="{% url 'achievements:achievement_detail' ach.pk %}" class="fw-semibold text-decoration-none">{{ ach.name }}</a>
+                    <div class="small text-muted">{{ ach.student.full_name }} (<span class="tabular-nums">{{ ach.student.nim }}</span>)</div>
+                  </td>
+                  <td class="text-end text-nowrap">{% include "core/partials/_status_badge.html" with status=ach.status %}</td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          {% include "core/partials/_empty_state.html" with icon="bi-patch-check" message_key="verify_empty" %}
+        {% endif %}
+      {% else %}
+        {% if recent_achievements %}
+          <div class="table-responsive">
+            <table class="table-ledger">
+              <tbody>
+                {% for ach in recent_achievements %}
+                <tr>
+                  <td>
+                    <a href="{% url 'achievements:achievement_detail' ach.pk %}" class="fw-semibold text-decoration-none">{{ ach.name }}</a>
+                    <div class="small text-muted">{% category_label ach.category %} &middot; <span class="tabular-nums">{{ ach.year }}</span></div>
+                  </td>
+                  <td class="text-end text-nowrap">{% include "core/partials/_status_badge.html" with status=ach.status %}</td>
+                </tr>
+                {% endfor %}
+              </tbody>
+            </table>
+          </div>
+        {% else %}
+          {% include "core/partials/_empty_state.html" with icon="bi-trophy" message_key="achievement_empty" %}
+        {% endif %}
+      {% endif %}
+    </div>
+  </div>
+
+  <div class="col-lg-6">
+    <div class="ledger-card p-3 h-100">
+      <div class="d-flex justify-content-between align-items-center mb-2">
+        <h3 class="h6 mb-0 text-uppercase" style="letter-spacing: 0.06em;">{% trans "dashboard_recent_activity" %}</h3>
+        <a href="{% url 'core:activity_log_list' %}" class="small text-decoration-none">{% trans "dashboard_view_all" %}</a>
+      </div>
+      {% if recent_logs %}
+        <div class="table-responsive">
+          <table class="table-ledger">
+            <tbody>
+              {% for entry in recent_logs %}
+              <tr>
+                <td>
+                  <span class="fw-semibold">{% action_label entry.action %}</span>
+                  {% if entry.object_repr %}<span class="small">&mdash; {{ entry.object_repr|truncatechars:40 }}</span>{% endif %}
+                  <div class="small text-muted">{{ entry.summary|truncatechars:70 }}</div>
+                </td>
+                <td class="text-end small text-muted tabular-nums text-nowrap">{{ entry.created_at|date:"d M H:i" }}</td>
+              </tr>
+              {% endfor %}
+            </tbody>
+          </table>
+        </div>
+      {% else %}
+        {% include "core/partials/_empty_state.html" with icon="bi-clock-history" message_key="activity_log_empty" %}
+      {% endif %}
+    </div>
+  </div>
+</div>
+
+{{ category_chart_data|json_script:"categoryChartData" }}
+{{ year_chart_data|json_script:"yearChartData" }}
+{% if is_admin and prodi_chart_data %}
+  {{ prodi_chart_data|json_script:"prodiChartData" }}
+{% endif %}
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'dashboard/js/charts.js' %}"></script>
+{% endblock %}

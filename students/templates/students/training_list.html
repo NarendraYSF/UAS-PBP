@@ -1,0 +1,100 @@
+{% extends "base.html" %}
+{% load i18n_tags %}{% load display_tags %}
+
+{% block title %}{% trans "training_list_title" %}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
+  <div>
+    <h1 class="h3 mb-1">{% trans "training_list_title" %}</h1>
+    <div class="ledger-section-divider"></div>
+  </div>
+  <a href="{% url 'students:training_create' %}" class="btn btn-sm btn-ledger-primary">
+    <i class="bi bi-plus-lg me-1"></i>{% trans "training_add_title" %}
+  </a>
+</div>
+
+<form method="get" class="ledger-card p-3 mb-4">
+  <div class="row g-2 align-items-end">
+    <div class="col-md-5">
+      <label class="form-label small mb-1">{% trans "action_search" %}</label>
+      <input type="text" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="{% trans 'search_placeholder' %}">
+    </div>
+    <div class="col-md-4">
+      <label class="form-label small mb-1">{% trans "training_type" %}</label>
+      <select name="jenis" class="form-select form-select-sm">
+        <option value="">{% trans "filter_all" %}</option>
+        {% for code, _label in training_types %}
+          <option value="{{ code }}" {% if selected_jenis == code %}selected{% endif %}>{% training_type_label code %}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-3 d-flex gap-2">
+      <button type="submit" class="btn btn-sm btn-ledger-primary flex-grow-1">{% trans "filter_apply" %}</button>
+      <a href="{% url 'students:training_list' %}" class="btn btn-sm btn-outline-secondary">{% trans "filter_reset" %}</a>
+    </div>
+  </div>
+</form>
+
+{% if trainings %}
+  <div class="table-responsive ledger-card">
+    <table class="table-ledger">
+      <thead>
+        <tr>
+          <th class="col-num">#</th>
+          {% if is_admin %}<th>{% trans "student_selector" %}</th>{% endif %}
+          <th>{% trans "training_name" %}</th>
+          <th>{% trans "training_type" %}</th>
+          <th>{% trans "training_organizer" %}</th>
+          <th>{% trans "training_date" %}</th>
+          <th>{% trans "training_certificate" %}</th>
+          <th class="text-end"></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for tr in trainings %}
+        <tr>
+          <td class="col-num">{{ page_obj.start_index|add:forloop.counter0 }}</td>
+          {% if is_admin %}
+            <td>
+              <div class="fw-semibold">{{ tr.student.full_name }}</div>
+              <div class="small text-muted tabular-nums">{{ tr.student.nim }}</div>
+            </td>
+          {% endif %}
+          <td class="fw-semibold">{{ tr.name }}</td>
+          <td>{% training_type_label tr.jenis %}</td>
+          <td>{{ tr.organizer }}</td>
+          <td class="tabular-nums text-nowrap">{{ tr.date|date:"d M Y" }}</td>
+          <td>
+            {% if tr.certificate_file %}
+              <a href="{{ tr.certificate_file.url }}" target="_blank" rel="noopener" class="btn btn-sm btn-ledger-outline">
+                <i class="bi bi-file-earmark-check me-1"></i>{% trans "training_view_certificate" %}
+              </a>
+            {% else %}
+              <span class="small text-muted">{% trans "training_no_certificate" %}</span>
+            {% endif %}
+          </td>
+          <td class="text-end text-nowrap">
+            <a href="{% url 'students:training_edit' tr.pk %}" class="btn btn-sm btn-outline-secondary" title="{% trans 'action_edit' %}">
+              <i class="bi bi-pencil"></i>
+            </a>
+            <button type="button"
+                    class="btn btn-sm btn-ledger-seal"
+                    data-bs-toggle="modal"
+                    data-bs-target="#ledgerDeleteModal"
+                    data-delete-url="{% url 'students:training_delete' tr.pk %}"
+                    data-delete-name="{{ tr.name }}"
+                    title="{% trans 'action_delete' %}">
+              <i class="bi bi-trash"></i>
+            </button>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% include "core/partials/_pagination.html" %}
+{% else %}
+  {% include "core/partials/_empty_state.html" with icon="bi-award" message_key="training_empty" %}
+{% endif %}
+{% endblock %}

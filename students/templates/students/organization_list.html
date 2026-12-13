@@ -1,0 +1,84 @@
+{% extends "base.html" %}
+{% load i18n_tags %}
+
+{% block title %}{% trans "organization_list_title" %}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
+  <div>
+    <h1 class="h3 mb-1">{% trans "organization_list_title" %}</h1>
+    <div class="ledger-section-divider"></div>
+  </div>
+  <a href="{% url 'students:organization_create' %}" class="btn btn-sm btn-ledger-primary">
+    <i class="bi bi-plus-lg me-1"></i>{% trans "organization_add_title" %}
+  </a>
+</div>
+
+<form method="get" class="ledger-card p-3 mb-4">
+  <div class="row g-2 align-items-end">
+    <div class="col-md-9">
+      <label class="form-label small mb-1">{% trans "action_search" %}</label>
+      <input type="text" name="q" value="{{ q }}" class="form-control form-control-sm" placeholder="{% trans 'search_placeholder' %}">
+    </div>
+    <div class="col-md-3 d-flex gap-2">
+      <button type="submit" class="btn btn-sm btn-ledger-primary flex-grow-1">{% trans "action_search" %}</button>
+      <a href="{% url 'students:organization_list' %}" class="btn btn-sm btn-outline-secondary">{% trans "filter_reset" %}</a>
+    </div>
+  </div>
+</form>
+
+{% if organizations %}
+  <div class="table-responsive ledger-card">
+    <table class="table-ledger">
+      <thead>
+        <tr>
+          <th class="col-num">#</th>
+          {% if is_admin %}<th>{% trans "student_selector" %}</th>{% endif %}
+          <th>{% trans "organization_name" %}</th>
+          <th>{% trans "organization_position" %}</th>
+          <th>{% trans "organization_period_start" %}</th>
+          <th>{% trans "organization_period_end" %}</th>
+          <th class="text-end"></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for org in organizations %}
+        <tr>
+          <td class="col-num">{{ page_obj.start_index|add:forloop.counter0 }}</td>
+          {% if is_admin %}
+            <td>
+              <div class="fw-semibold">{{ org.student.full_name }}</div>
+              <div class="small text-muted tabular-nums">{{ org.student.nim }}</div>
+            </td>
+          {% endif %}
+          <td>
+            <div class="fw-semibold">{{ org.name }}</div>
+            {% if org.description %}<div class="small text-muted">{{ org.description|truncatewords:15 }}</div>{% endif %}
+          </td>
+          <td>{{ org.position }}</td>
+          <td class="tabular-nums text-nowrap">{{ org.period_start|date:"d M Y" }}</td>
+          <td class="tabular-nums text-nowrap">{% if org.period_end %}{{ org.period_end|date:"d M Y" }}{% else %}{% trans "organization_present" %}{% endif %}</td>
+          <td class="text-end text-nowrap">
+            <a href="{% url 'students:organization_edit' org.pk %}" class="btn btn-sm btn-outline-secondary" title="{% trans 'action_edit' %}">
+              <i class="bi bi-pencil"></i>
+            </a>
+            <button type="button"
+                    class="btn btn-sm btn-ledger-seal"
+                    data-bs-toggle="modal"
+                    data-bs-target="#ledgerDeleteModal"
+                    data-delete-url="{% url 'students:organization_delete' org.pk %}"
+                    data-delete-name="{{ org.name }} — {{ org.position }}"
+                    title="{% trans 'action_delete' %}">
+              <i class="bi bi-trash"></i>
+            </button>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% include "core/partials/_pagination.html" %}
+{% else %}
+  {% include "core/partials/_empty_state.html" with icon="bi-diagram-3" message_key="organization_empty" %}
+{% endif %}
+{% endblock %}

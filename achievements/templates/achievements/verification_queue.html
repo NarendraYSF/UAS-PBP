@@ -1,0 +1,153 @@
+{% extends "base.html" %}
+{% load i18n_tags %}{% load display_tags %}{% load static %}
+
+{% block title %}{% trans "verify_queue_title" %}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
+  <div>
+    <h1 class="h3 mb-1">{% trans "verify_queue_title" %}</h1>
+    <div class="ledger-section-divider"></div>
+  </div>
+  <span class="badge-stamp badge-pending tabular-nums">
+    <i class="bi bi-hourglass-split"></i> {{ pending_count }} {% trans "status_menunggu" %}
+  </span>
+</div>
+
+<form method="get" class="ledger-card p-3 mb-4">
+  <div class="row g-2 align-items-end">
+    <div class="col-md-3">
+      <label class="form-label small mb-1">{% trans "action_search" %}</label>
+      <input type="text" name="q" value="{{ filters.q }}" class="form-control form-control-sm" placeholder="{% trans 'search_placeholder' %}">
+    </div>
+    <div class="col-md-2">
+      <label class="form-label small mb-1">{% trans "filter_prodi" %}</label>
+      <select name="prodi" class="form-select form-select-sm">
+        <option value="">{% trans "filter_all" %}</option>
+        {% for code, _label in prodis %}
+          <option value="{{ code }}" {% if filters.prodi == code %}selected{% endif %}>{% prodi_label code %}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2">
+      <label class="form-label small mb-1">{% trans "filter_category" %}</label>
+      <select name="category" class="form-select form-select-sm">
+        <option value="">{% trans "filter_all" %}</option>
+        {% for code, _label in categories %}
+          <option value="{{ code }}" {% if filters.category == code %}selected{% endif %}>{% category_label code %}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2">
+      <label class="form-label small mb-1">{% trans "filter_status" %}</label>
+      <select name="status" class="form-select form-select-sm">
+        {% for code, _label in statuses %}
+          <option value="{{ code }}" {% if filters.status == code %}selected{% endif %}>{% status_label code %}</option>
+        {% endfor %}
+        <option value="all" {% if filters.status == 'all' %}selected{% endif %}>{% trans "filter_all" %}</option>
+      </select>
+    </div>
+    <div class="col-md-3 d-flex gap-2">
+      <button type="submit" class="btn btn-sm btn-ledger-primary flex-grow-1">{% trans "filter_apply" %}</button>
+      <a href="{% url 'achievements:verification_queue' %}" class="btn btn-sm btn-outline-secondary">{% trans "filter_reset" %}</a>
+    </div>
+  </div>
+</form>
+
+{% if achievements %}
+  <div class="table-responsive ledger-card">
+    <table class="table-ledger">
+      <thead>
+        <tr>
+          <th class="col-num">#</th>
+          <th>{% trans "student_selector" %}</th>
+          <th>{% trans "achievement_name" %}</th>
+          <th>{% trans "achievement_category" %}</th>
+          <th>{% trans "achievement_year" %}</th>
+          <th>{% trans "achievement_status" %}</th>
+          <th class="text-end"></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for ach in achievements %}
+        <tr>
+          <td class="col-num">{{ page_obj.start_index|add:forloop.counter0 }}</td>
+          <td>
+            <div class="fw-semibold">{{ ach.student.full_name }}</div>
+            <div class="small text-muted tabular-nums">{{ ach.student.nim }} &middot; {% prodi_label ach.student.prodi %}</div>
+          </td>
+          <td>
+            <a href="{% url 'achievements:achievement_detail' ach.pk %}" class="fw-semibold text-decoration-none">{{ ach.name }}</a>
+            <div class="small text-muted">
+              {{ ach.organizer }}
+              {% if ach.documents.all %}&middot; <i class="bi bi-paperclip"></i> {{ ach.documents.all|length }}{% endif %}
+            </div>
+          </td>
+          <td>{% category_label ach.category %}</td>
+          <td class="tabular-nums">{{ ach.year }}</td>
+          <td>{% include "core/partials/_status_badge.html" with status=ach.status %}</td>
+          <td class="text-end text-nowrap">
+            <a href="{% url 'achievements:achievement_detail' ach.pk %}" class="btn btn-sm btn-ledger-outline" title="{% trans 'action_view' %}">
+              <i class="bi bi-eye"></i>
+            </a>
+            <button type="button"
+                    class="btn btn-sm btn-ledger-primary"
+                    data-bs-toggle="modal"
+                    data-bs-target="#verifyActionModal"
+                    data-verify-url="{% url 'achievements:achievement_verify' ach.pk %}"
+                    data-verify-action="approve"
+                    data-verify-name="{{ ach.name }}"
+                    title="{% trans 'action_approve' %}">
+              <i class="bi bi-check-lg"></i>
+            </button>
+            <button type="button"
+                    class="btn btn-sm btn-ledger-seal"
+                    data-bs-toggle="modal"
+                    data-bs-target="#verifyActionModal"
+                    data-verify-url="{% url 'achievements:achievement_verify' ach.pk %}"
+                    data-verify-action="reject"
+                    data-verify-name="{{ ach.name }}"
+                    title="{% trans 'action_reject' %}">
+              <i class="bi bi-x-lg"></i>
+            </button>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% include "core/partials/_pagination.html" %}
+{% else %}
+  {% include "core/partials/_empty_state.html" with icon="bi-patch-check" message_key="verify_empty" %}
+{% endif %}
+
+<!-- Admin Verification Note Modal -->
+<div class="modal fade" id="verifyActionModal" tabindex="-1" aria-hidden="true">
+  <div class="modal-dialog modal-dialog-centered">
+    <div class="modal-content ledger-card ledger-card-accent">
+      <div class="modal-header border-bottom" style="border-color: var(--color-line) !important;">
+        <h5 class="modal-title font-display">{% trans "verify_action_title" %}</h5>
+        <button type="button" class="btn-close" data-bs-dismiss="modal"></button>
+      </div>
+      <form method="post" id="verifyActionForm" action="">
+        {% csrf_token %}
+        <input type="hidden" name="action" id="verifyActionType" value="approve">
+        <input type="hidden" name="next" value="{{ request.get_full_path }}">
+        <div class="modal-body">
+          <p class="fw-semibold mb-2" id="verifyTargetName"></p>
+          <label class="form-label small" for="verifyAdminNote">{% trans "achievement_admin_note" %}</label>
+          <textarea name="admin_note" id="verifyAdminNote" rows="3" class="form-control form-control-sm" placeholder="{% trans 'achievement_note_placeholder' %}"></textarea>
+        </div>
+        <div class="modal-footer border-top" style="border-color: var(--color-line) !important;">
+          <button type="button" class="btn btn-sm btn-outline-secondary" data-bs-dismiss="modal">{% trans "action_cancel" %}</button>
+          <button type="submit" id="verifySubmitBtn" class="btn btn-sm btn-ledger-primary" data-approve-label="{% trans 'action_approve' %}" data-reject-label="{% trans 'action_reject' %}">{% trans "action_approve" %}</button>
+        </div>
+      </form>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'achievements/js/verify-modal.js' %}"></script>
+{% endblock %}

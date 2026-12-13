@@ -1,0 +1,90 @@
+{% extends "base.html" %}
+{% load i18n_tags %}{% load display_tags %}
+
+{% block title %}{% trans "report_title" %}{% endblock %}
+
+{% block content %}
+<div class="mb-2">
+  <h1 class="h3 mb-1">{% trans "report_title" %}</h1>
+  <div class="small text-muted">{% trans "report_subtitle" %}</div>
+  <div class="ledger-section-divider mt-2"></div>
+</div>
+
+<form method="get" class="ledger-card ledger-card-accent p-4 mb-4 mt-3" novalidate>
+  {% if form.non_field_errors %}
+    <div class="ledger-alert alert-danger mb-3">
+      {% for err in form.non_field_errors %}<div>{{ err }}</div>{% endfor %}
+    </div>
+  {% endif %}
+  <div class="row g-3 align-items-end">
+    <div class="col-md-3">
+      <label class="form-label small fw-semibold mb-1" for="{{ form.prodi.id_for_label }}">{% trans form.prodi.label %}</label>
+      {{ form.prodi }}
+    </div>
+    <div class="col-md-2">
+      <label class="form-label small fw-semibold mb-1" for="{{ form.status.id_for_label }}">{% trans form.status.label %}</label>
+      {{ form.status }}
+    </div>
+    <div class="col-md-2">
+      <label class="form-label small fw-semibold mb-1" for="{{ form.date_from.id_for_label }}">{% trans form.date_from.label %}</label>
+      {{ form.date_from }}
+    </div>
+    <div class="col-md-2">
+      <label class="form-label small fw-semibold mb-1" for="{{ form.date_to.id_for_label }}">{% trans form.date_to.label %}</label>
+      {{ form.date_to }}
+      {% if form.date_to.errors %}
+        <div class="text-danger small mt-1">{% for e in form.date_to.errors %}{{ e }}{% endfor %}</div>
+      {% endif %}
+    </div>
+    <div class="col-md-3 d-flex gap-2 flex-wrap">
+      <button type="submit" class="btn btn-sm btn-ledger-outline flex-grow-1">
+        <i class="bi bi-funnel me-1"></i>{% trans "filter_apply" %}
+      </button>
+      <button type="submit" name="download" value="pdf" class="btn btn-sm btn-ledger-primary flex-grow-1">
+        <i class="bi bi-file-earmark-pdf me-1"></i>{% trans "report_generate" %}
+      </button>
+    </div>
+  </div>
+</form>
+
+<div class="d-flex justify-content-between align-items-center mb-2">
+  <span class="small text-muted">{% trans "report_total_records" %}: <strong class="tabular-nums">{{ total_records }}</strong></span>
+  <a href="{% url 'dashboard:reports' %}" class="small text-decoration-none">{% trans "filter_reset" %}</a>
+</div>
+
+{% if page_obj.object_list %}
+  <div class="table-responsive ledger-card">
+    <table class="table-ledger">
+      <thead>
+        <tr>
+          <th class="col-num">#</th>
+          <th>{% trans "student_nim" %}</th>
+          <th>{% trans "student_full_name" %}</th>
+          <th>{% trans "student_prodi" %}</th>
+          <th>{% trans "achievement_name" %}</th>
+          <th>{% trans "achievement_category" %}</th>
+          <th>{% trans "achievement_year" %}</th>
+          <th>{% trans "achievement_status" %}</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for ach in page_obj %}
+        <tr>
+          <td class="col-num">{{ page_obj.start_index|add:forloop.counter0 }}</td>
+          <td class="tabular-nums">{{ ach.student.nim }}</td>
+          <td>{{ ach.student.full_name }}</td>
+          <td>{% prodi_label ach.student.prodi %}</td>
+          <td class="fw-semibold">{{ ach.name }}</td>
+          <td>{% category_label ach.category %}</td>
+          <td class="tabular-nums">{{ ach.event_date|date:"d M Y"|default:ach.year }}</td>
+          <td>{% include "core/partials/_status_badge.html" with status=ach.status %}</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% include "core/partials/_pagination.html" %}
+{% else %}
+  {% include "core/partials/_empty_state.html" with icon="bi-file-earmark-text" message_key="report_empty" %}
+{% endif %}
+{% endblock %}

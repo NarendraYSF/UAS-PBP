@@ -1,0 +1,141 @@
+{% extends "base.html" %}
+{% load i18n_tags %}{% load display_tags %}{% load query_tags %}
+
+{% block title %}{% trans "achievement_list_title" %}{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-2 flex-wrap gap-2">
+  <div>
+    <h1 class="h3 mb-1">{% trans "achievement_list_title" %}</h1>
+    <div class="ledger-section-divider"></div>
+  </div>
+  <div class="d-flex gap-2 flex-wrap">
+    <a href="{% url 'achievements:export_excel' %}?{{ request.GET.urlencode }}" class="btn btn-sm btn-ledger-outline">
+      <i class="bi bi-file-earmark-spreadsheet me-1"></i>{% trans "action_export_excel" %}
+    </a>
+    <a href="{% url 'achievements:achievement_create' %}" class="btn btn-sm btn-ledger-primary">
+      <i class="bi bi-plus-lg me-1"></i>{% trans "achievement_add_title" %}
+    </a>
+  </div>
+</div>
+
+<!-- Category Tabs (Requirement #5) -->
+<ul class="nav ledger-tabs flex-wrap gap-1 mb-3">
+  <li class="nav-item">
+    <a class="nav-link {% if not filters.category %}active{% endif %}" href="?{% url_replace category='' page=1 %}">
+      {% trans "tab_all" %}
+    </a>
+  </li>
+  {% for code, _label in categories %}
+  <li class="nav-item">
+    <a class="nav-link {% if filters.category == code %}active{% endif %}" href="?{% url_replace category=code page=1 %}">
+      {% category_label code %}
+    </a>
+  </li>
+  {% endfor %}
+</ul>
+
+<!-- Combined Search & Filter Form (Requirement #9 & Bonus e) -->
+<form method="get" class="ledger-card p-3 mb-4">
+  <input type="hidden" name="category" value="{{ filters.category }}">
+  <div class="row g-2 align-items-end">
+    <div class="col-md-4 col-lg-3">
+      <label class="form-label small mb-1">{% trans "action_search" %}</label>
+      <input type="text" name="q" value="{{ filters.q }}" class="form-control form-control-sm" placeholder="{% trans 'search_placeholder' %}">
+    </div>
+    {% if is_admin %}
+    <div class="col-md-3 col-lg-2">
+      <label class="form-label small mb-1">{% trans "filter_prodi" %}</label>
+      <select name="prodi" class="form-select form-select-sm">
+        <option value="">{% trans "filter_all" %}</option>
+        {% for code, _label in prodis %}
+          <option value="{{ code }}" {% if filters.prodi == code %}selected{% endif %}>{% prodi_label code %}</option>
+        {% endfor %}
+      </select>
+    </div>
+    {% endif %}
+    <div class="col-md-2">
+      <label class="form-label small mb-1">{% trans "filter_year" %}</label>
+      <select name="year" class="form-select form-select-sm">
+        <option value="">{% trans "filter_all" %}</option>
+        {% for yr in years %}
+          <option value="{{ yr }}" {% if filters.year == yr|stringformat:"s" %}selected{% endif %}>{{ yr }}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-2">
+      <label class="form-label small mb-1">{% trans "filter_status" %}</label>
+      <select name="status" class="form-select form-select-sm">
+        <option value="">{% trans "filter_all" %}</option>
+        {% for code, _label in statuses %}
+          <option value="{{ code }}" {% if filters.status == code %}selected{% endif %}>{% status_label code %}</option>
+        {% endfor %}
+      </select>
+    </div>
+    <div class="col-md-3 col-lg d-flex gap-2">
+      <button type="submit" class="btn btn-sm btn-ledger-primary flex-grow-1">{% trans "filter_apply" %}</button>
+      <a href="{% url 'achievements:achievement_list' %}" class="btn btn-sm btn-outline-secondary">{% trans "filter_reset" %}</a>
+    </div>
+  </div>
+</form>
+
+{% if achievements %}
+  <div class="table-responsive ledger-card">
+    <table class="table-ledger">
+      <thead>
+        <tr>
+          <th class="col-num">#</th>
+          {% if is_admin %}<th>{% trans "student_selector" %}</th>{% endif %}
+          <th>{% trans "achievement_name" %}</th>
+          <th>{% trans "achievement_category" %}</th>
+          <th>{% trans "achievement_level" %}</th>
+          <th>{% trans "achievement_year" %}</th>
+          <th>{% trans "achievement_status" %}</th>
+          <th class="text-end"></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for ach in achievements %}
+        <tr>
+          <td class="col-num">{{ page_obj.start_index|add:forloop.counter0 }}</td>
+          {% if is_admin %}
+            <td>
+              <div class="fw-semibold">{{ ach.student.full_name }}</div>
+              <div class="small text-muted tabular-nums">{{ ach.student.nim }} &middot; {% prodi_label ach.student.prodi %}</div>
+            </td>
+          {% endif %}
+          <td>
+            <a href="{% url 'achievements:achievement_detail' ach.pk %}" class="fw-semibold text-decoration-none">{{ ach.name }}</a>
+            <div class="small text-muted">{{ ach.organizer }}{% if ach.rank %} &middot; #{{ ach.rank }}{% endif %}</div>
+          </td>
+          <td>{% category_label ach.category %}</td>
+          <td>{% level_label ach.level %}</td>
+          <td class="tabular-nums">{{ ach.year }}</td>
+          <td>{% include "core/partials/_status_badge.html" with status=ach.status %}</td>
+          <td class="text-end text-nowrap">
+            <a href="{% url 'achievements:achievement_detail' ach.pk %}" class="btn btn-sm btn-ledger-outline" title="{% trans 'action_view' %}">
+              <i class="bi bi-eye"></i>
+            </a>
+            <a href="{% url 'achievements:achievement_update' ach.pk %}" class="btn btn-sm btn-outline-secondary" title="{% trans 'action_edit' %}">
+              <i class="bi bi-pencil"></i>
+            </a>
+            <button type="button"
+                    class="btn btn-sm btn-ledger-seal"
+                    data-bs-toggle="modal"
+                    data-bs-target="#ledgerDeleteModal"
+                    data-delete-url="{% url 'achievements:achievement_delete' ach.pk %}"
+                    data-delete-name="{{ ach.name }}"
+                    title="{% trans 'action_delete' %}">
+              <i class="bi bi-trash"></i>
+            </button>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+  {% include "core/partials/_pagination.html" %}
+{% else %}
+  {% include "core/partials/_empty_state.html" with icon="bi-trophy" message_key="achievement_empty" %}
+{% endif %}
+{% endblock %}
