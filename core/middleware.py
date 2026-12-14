@@ -16,6 +16,6 @@ class LanguageMiddleware:
         self.get_response = get_response
 
     def __call__(self, request):
-        if request.path != "/health/" and settings.LANGUAGE_SESSION_KEY not in request.session:
+        if request.path.rstrip("/") != "/health" and settings.LANGUAGE_SESSION_KEY not in request.session:
             request.session[settings.LANGUAGE_SESSION_KEY] = LANGUAGE_ID
         return self.get_response(request)

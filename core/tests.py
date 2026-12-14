@@ -179,10 +179,19 @@ class DeploymentReadinessTests(TestCase):
         res_head = self.client.head("/health/")
         self.assertEqual(res_head.status_code, 200)
 
+        res_no_slash = self.client.get("/health")
+        self.assertEqual(res_no_slash.status_code, 301)
+        self.assertTrue(res_no_slash["Location"].endswith("/health/"))
+        self.assertNotIn("sessionid", res_no_slash.cookies)
+        self.assertEqual(Session.objects.count(), before_sessions)
+
     @override_settings(SECURE_SSL_REDIRECT=True)
     def test_health_check_exempt_from_ssl_redirect(self):
         res = self.client.get("/health/")
         self.assertEqual(res.status_code, 200)
+        res_no_slash = self.client.get("/health")
+        self.assertEqual(res_no_slash.status_code, 301)
+        self.assertTrue(res_no_slash["Location"].endswith("/health/"))
 
     def test_serve_media_when_debug_false_and_serve_media_true(self):
         import importlib
@@ -316,3 +325,32 @@ class DeploymentReadinessTests(TestCase):
         self.assertIn(".vercel.app", payload["hosts"])
         self.assertIn("https://fst-portfolio.vercel.app", payload["origins"])
         self.assertEqual(payload["handlers"], ["console"])
+
+    def test_resolve_database_url_supports_vercel_postgres_vars_and_strips_quotes(self):
+        from config.settings import resolve_database_url
+
+        env_postgres = {
+            "POSTGRES_URL": "postgresql://user:pass@ep-pooler.neon.tech/neondb?sslmode=require",
+            "POSTGRES_URL_NON_POOLING": "postgresql://user:pass@ep-direct.neon.tech/neondb?sslmode=require",
+        }
+        self.assertEqual(
+            resolve_database_url(is_migration=False, env_getter=env_postgres.get),
+            "postgresql://user:pass@ep-pooler.neon.tech/neondb?sslmode=require",
+        )
+        self.assertEqual(
+            resolve_database_url(is_migration=True, env_getter=env_postgres.get),
+            "postgresql://user:pass@ep-direct.neon.tech/neondb?sslmode=require",
+        )
+
+        env_pasted = {
+            "DATABASE_URL": "psql 'postgresql://user:pass@ep-pooler.neon.tech/neondb?sslmode=require'",
+            "DATABASE_URL_UNPOOLED": '"postgresql://user:pass@ep-direct.neon.tech/neondb?sslmode=require"',
+        }
+        self.assertEqual(
+            resolve_database_url(is_migration=False, env_getter=env_pasted.get),
+            "postgresql://user:pass@ep-pooler.neon.tech/neondb?sslmode=require",
+        )
+        self.assertEqual(
+            resolve_database_url(is_migration=True, env_getter=env_pasted.get),
+            "postgresql://user:pass@ep-direct.neon.tech/neondb?sslmode=require",
+        )

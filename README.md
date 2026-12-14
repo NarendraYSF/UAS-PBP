@@ -141,12 +141,12 @@ Vercel's **Hobby plan** is free with no credit card required, supports Django na
 4. Before clicking **Deploy**, expand **Environment Variables** and add the values from your `.env` (plus a generated `SECRET_KEY`):
    - `SECRET_KEY` — 50+ char random string (see command in Section 6)
    - `DEBUG` — `False`
-   - `DATABASE_URL` — Neon **pooled** connection string (`-pooler` hostname)
-   - `DATABASE_URL_UNPOOLED` — Neon **direct** connection string (no `-pooler`)
+   - `DATABASE_URL` — Neon **pooled** connection string (`-pooler` hostname; `POSTGRES_URL` from Vercel's Neon integration is also supported)
+   - `DATABASE_URL_UNPOOLED` — Neon **direct** connection string (no `-pooler`; `POSTGRES_URL_NON_POOLING` is also supported)
    - `AWS_STORAGE_BUCKET_NAME` — `fst-portfolio-media`
    - `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_ENDPOINT_URL_S3`, `AWS_REGION` — from `.env` / `neon env pull`
    - `SERVE_MEDIA` — `False`
-5. Click **Deploy**. After deploy completes, open `/health/` on your `*.vercel.app` URL to verify Neon Postgres connectivity (`{"status": "ok", "database": "ok"}`).
+5. Click **Deploy**. After deploy completes, open `/health/` on your `*.vercel.app` URL to verify Neon Postgres connectivity (`{"status": "ok", "database": "ok"}`; if it returns `503 {"status": "error", "database": "unavailable"}`, check that `DATABASE_URL`/`POSTGRES_URL` is set for the active Vercel environment and redeploy).
 
 *(Note: Vercel executes serverless functions instead of running `migrate` during builds, so whenever you add new Django migrations in the future, run `.\venv\Scripts\python.exe manage.py migrate` locally against `DATABASE_URL_UNPOOLED` before or after pushing.)*
 

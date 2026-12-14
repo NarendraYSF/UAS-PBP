@@ -144,15 +144,31 @@ WSGI_APPLICATION = "config.wsgi.application"
 # schema migration commands automatically prefer DATABASE_URL_UNPOOLED (direct)
 # when present, and local tests default to isolated SQLite unless opted in.
 
+def resolve_database_url(*, is_migration: bool = False, env_getter=None) -> str:
+    """Resolve the database URL, preferring unpooled URLs for schema migrations.
+
+    Supports both ``DATABASE_URL*`` and Vercel Neon/Postgres ``POSTGRES_URL*``
+    variables, stripping accidental quotes or ``psql `` prefixes.
+    """
+    getter = env_getter or (lambda key: config(key, default=""))
+
+    def _clean(key: str) -> str:
+        val = (getter(key) or "").strip()
+        if val.startswith("psql "):
+            val = val[5:].strip()
+        if len(val) >= 2 and val[0] == val[-1] and val[0] in ("'", '"'):
+            val = val[1:-1].strip()
+        return val
+
+    if is_migration:
+        unpooled = _clean("DATABASE_URL_UNPOOLED") or _clean("POSTGRES_URL_NON_POOLING")
+        if unpooled:
+            return unpooled
+    return _clean("DATABASE_URL") or _clean("POSTGRES_URL")
+
+
 _USE_REMOTE_TEST_DB = config("TEST_USE_DATABASE_URL", default=False, cast=bool)
-DATABASE_URL = (
-    (
-        config("DATABASE_URL_UNPOOLED", default="").strip()
-        if _IS_MIGRATION
-        else ""
-    )
-    or config("DATABASE_URL", default="").strip()
-)
+DATABASE_URL = resolve_database_url(is_migration=_IS_MIGRATION)
 if DATABASE_URL and (not TESTING or _USE_REMOTE_TEST_DB):
     _is_postgres = DATABASE_URL.startswith(("postgres://", "postgresql://"))
     _has_sslmode = "sslmode=" in DATABASE_URL
@@ -328,7 +344,7 @@ if not DEBUG:
 SECURE_SSL_REDIRECT = config(
     "SECURE_SSL_REDIRECT", default=(not DEBUG and not TESTING), cast=bool
 )
-SECURE_REDIRECT_EXEMPT = [r"^health/$"]
+SECURE_REDIRECT_EXEMPT = [r"^health/?$"]
 SESSION_COOKIE_SECURE = config(
     "SESSION_COOKIE_SECURE", default=(not DEBUG and not TESTING), cast=bool
 )
