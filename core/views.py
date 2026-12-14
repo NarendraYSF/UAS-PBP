@@ -29,7 +29,11 @@ def health_check(request):
             cursor.execute("SELECT 1")
             cursor.fetchone()
     except Exception:
-        logger.exception("Health check database probe failed.")
+        logger.exception(
+            "Health check database probe failed (engine=%s, has_database_url=%s).",
+            connection.settings_dict.get("ENGINE"),
+            bool(getattr(settings, "DATABASE_URL", "")),
+        )
         return JsonResponse({"status": "error", "database": "unavailable"}, status=503)
     return JsonResponse({"status": "ok", "database": "ok"}, status=200)
 

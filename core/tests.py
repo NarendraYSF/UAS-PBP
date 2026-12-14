@@ -344,7 +344,7 @@ class DeploymentReadinessTests(TestCase):
 
         env_pasted = {
             "DATABASE_URL": "psql 'postgresql://user:pass@ep-pooler.neon.tech/neondb?sslmode=require'",
-            "DATABASE_URL_UNPOOLED": '"postgresql://user:pass@ep-direct.neon.tech/neondb?sslmode=require"',
+            "DATABASE_URL_UNPOOLED": '"psql \'postgresql://user:pass@ep-direct.neon.tech/neondb?sslmode=require\'"',
         }
         self.assertEqual(
             resolve_database_url(is_migration=False, env_getter=env_pasted.get),
@@ -354,3 +354,34 @@ class DeploymentReadinessTests(TestCase):
             resolve_database_url(is_migration=True, env_getter=env_pasted.get),
             "postgresql://user:pass@ep-direct.neon.tech/neondb?sslmode=require",
         )
+
+        env_unpooled_only = {
+            "POSTGRES_URL_NON_POOLING": "postgresql://user:pass@ep-direct.neon.tech/neondb?sslmode=require",
+        }
+        self.assertEqual(
+            resolve_database_url(is_migration=False, env_getter=env_unpooled_only.get),
+            "postgresql://user:pass@ep-direct.neon.tech/neondb?sslmode=require",
+        )
+
+        env_granular = {
+            "PGHOST": "ep-pooler.neon.tech",
+            "PGUSER": "neondb_owner",
+            "PGPASSWORD": "p@ss/word#1",
+            "PGDATABASE": "neondb",
+            "PGPORT": "5432",
+        }
+        self.assertEqual(
+            resolve_database_url(is_migration=False, env_getter=env_granular.get),
+            "postgresql://neondb_owner:p%40ss%2Fword%231@ep-pooler.neon.tech:5432/neondb?sslmode=require",
+        )
+
+    def test_health_check_returns_503_when_database_fails(self):
+        from unittest.mock import patch
+        from django.db import OperationalError
+
+        with patch("core.views.connection.cursor", side_effect=OperationalError("db down")):
+            with self.assertLogs("core.views", level="ERROR") as logs:
+                res = self.client.get("/health/")
+        self.assertEqual(res.status_code, 503)
+        self.assertEqual(res.json(), {"status": "error", "database": "unavailable"})
+        self.assertIn("engine=", logs.output[0])

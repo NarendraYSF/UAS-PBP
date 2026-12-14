@@ -8,8 +8,10 @@ switched to MySQL by changing DB_ENGINE and the related DB_* values.
 
 import logging.config
 import os
+import re
 import sys
 from pathlib import Path
+from urllib.parse import quote
 
 import dj_database_url
 from botocore.config import Config as BotoConfig
@@ -147,24 +149,48 @@ WSGI_APPLICATION = "config.wsgi.application"
 def resolve_database_url(*, is_migration: bool = False, env_getter=None) -> str:
     """Resolve the database URL, preferring unpooled URLs for schema migrations.
 
-    Supports both ``DATABASE_URL*`` and Vercel Neon/Postgres ``POSTGRES_URL*``
-    variables, stripping accidental quotes or ``psql `` prefixes.
+    Supports ``DATABASE_URL*``, Vercel Neon/Postgres ``POSTGRES_URL*``,
+    ``NEON_DATABASE_URL``, and granular ``PG*`` / ``POSTGRES_*`` variables,
+    stripping accidental quotes or ``psql`` command prefixes.
     """
     getter = env_getter or (lambda key: config(key, default=""))
 
-    def _clean(key: str) -> str:
-        val = (getter(key) or "").strip()
-        if val.startswith("psql "):
-            val = val[5:].strip()
-        if len(val) >= 2 and val[0] == val[-1] and val[0] in ("'", '"'):
+    def _strip_quotes(raw: str) -> str:
+        val = raw.strip()
+        while len(val) >= 2 and val[0] == val[-1] and val[0] in ("'", '"'):
             val = val[1:-1].strip()
         return val
 
-    if is_migration:
-        unpooled = _clean("DATABASE_URL_UNPOOLED") or _clean("POSTGRES_URL_NON_POOLING")
-        if unpooled:
-            return unpooled
-    return _clean("DATABASE_URL") or _clean("POSTGRES_URL")
+    def _clean(key: str) -> str:
+        val = _strip_quotes(getter(key) or "")
+        val = re.sub(r"^psql\s+", "", val)
+        return _strip_quotes(val)
+
+    unpooled = _clean("DATABASE_URL_UNPOOLED") or _clean("POSTGRES_URL_NON_POOLING")
+    pooled = (
+        _clean("DATABASE_URL")
+        or _clean("POSTGRES_URL")
+        or _clean("NEON_DATABASE_URL")
+    )
+    if is_migration and unpooled:
+        return unpooled
+    if pooled:
+        return pooled
+    if unpooled:
+        return unpooled
+
+    host = _clean("PGHOST") or _clean("POSTGRES_HOST")
+    user = _clean("PGUSER") or _clean("POSTGRES_USER")
+    password = _clean("PGPASSWORD") or _clean("POSTGRES_PASSWORD")
+    database = _clean("PGDATABASE") or _clean("POSTGRES_DATABASE")
+    port = _clean("PGPORT") or _clean("POSTGRES_PORT")
+    if host and user and database:
+        auth = quote(user, safe="")
+        if password:
+            auth = f"{auth}:{quote(password, safe='')}"
+        port_part = f":{port}" if port else ""
+        return f"postgresql://{auth}@{host}{port_part}/{quote(database, safe='')}?sslmode=require"
+    return ""
 
 
 _USE_REMOTE_TEST_DB = config("TEST_USE_DATABASE_URL", default=False, cast=bool)
