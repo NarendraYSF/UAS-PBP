@@ -207,3 +207,112 @@ class DeploymentReadinessTests(TestCase):
             importlib.reload(root_urls)
             clear_url_caches()
             shutil.rmtree(tmp_media, ignore_errors=True)
+
+    def test_resolve_paas_hosts_and_origins_supports_vercel_and_paas_envs(self):
+        from config.settings import resolve_paas_hosts_and_origins
+
+        env = {
+            "VERCEL": "1",
+            "VERCEL_URL": "fst-portfolio-abc123.vercel.app",
+            "VERCEL_BRANCH_URL": "fst-portfolio-git-main.vercel.app",
+            "VERCEL_PROJECT_PRODUCTION_URL": "https://fst-portfolio.vercel.app/",
+            "RENDER_EXTERNAL_HOSTNAME": "fst-portfolio.onrender.com",
+            "RAILWAY_PUBLIC_DOMAIN": "fst-portfolio.up.railway.app",
+            "RAILWAY_ENVIRONMENT": "production",
+            "FLY_APP_NAME": "fst-portfolio",
+        }
+        hosts, origins = resolve_paas_hosts_and_origins(["127.0.0.1"], [], env_getter=env.get)
+
+        for expected_host in (
+            "127.0.0.1",
+            "fst-portfolio-abc123.vercel.app",
+            "fst-portfolio-git-main.vercel.app",
+            "fst-portfolio.vercel.app",
+            ".vercel.app",
+            "fst-portfolio.onrender.com",
+            "fst-portfolio.up.railway.app",
+            "healthcheck.railway.app",
+            "fst-portfolio.fly.dev",
+        ):
+            self.assertIn(expected_host, hosts)
+
+        for expected_origin in (
+            "https://fst-portfolio-abc123.vercel.app",
+            "https://fst-portfolio-git-main.vercel.app",
+            "https://fst-portfolio.vercel.app",
+            "https://fst-portfolio.onrender.com",
+            "https://fst-portfolio.up.railway.app",
+            "https://fst-portfolio.fly.dev",
+        ):
+            self.assertIn(expected_origin, origins)
+        self.assertNotIn("https://.vercel.app", origins)
+
+    def test_configure_file_logging_handles_disabled_and_readonly_fs(self):
+        import shutil
+        import tempfile
+        from pathlib import Path
+        from unittest.mock import patch
+        from config.settings import configure_file_logging
+
+        tmp_dir = Path(tempfile.mkdtemp())
+        try:
+            target = tmp_dir / "logs"
+            self.assertFalse(configure_file_logging(target, want_file_logging=False))
+            self.assertFalse(target.exists())
+
+            self.assertTrue(configure_file_logging(target, want_file_logging=True))
+            self.assertTrue(target.is_dir())
+
+            with patch.object(Path, "mkdir", side_effect=OSError(30, "Read-only file system")):
+                self.assertFalse(configure_file_logging(tmp_dir / "ro_logs", want_file_logging=True))
+        finally:
+            shutil.rmtree(tmp_dir, ignore_errors=True)
+
+    def test_vercel_production_env_loads_wsgi_and_health_without_local_log_dir(self):
+        import json
+        import os
+        import subprocess
+        import sys
+        from django.conf import settings as dj_settings
+
+        env = os.environ.copy()
+        env.update(
+            {
+                "DEBUG": "False",
+                "SECRET_KEY": "",
+                "DJANGO_SECRET_KEY": "vercel-test-secret-key-at-least-fifty-characters-long-123456",
+                "VERCEL": "1",
+                "VERCEL_URL": "fst-portfolio-preview.vercel.app",
+                "VERCEL_PROJECT_PRODUCTION_URL": "fst-portfolio.vercel.app",
+                "DATABASE_URL": "",
+                "DATABASE_URL_UNPOOLED": "",
+                "DB_ENGINE": "django.db.backends.sqlite3",
+                "DB_NAME": "db.sqlite3",
+                "AWS_STORAGE_BUCKET_NAME": "",
+            }
+        )
+        script = (
+            "import json; "
+            "from django.conf import settings; "
+            "import config.wsgi as wsgi; "
+            "print(json.dumps({"
+            "'has_app': callable(wsgi.app), "
+            "'hosts': settings.ALLOWED_HOSTS, "
+            "'origins': settings.CSRF_TRUSTED_ORIGINS, "
+            "'handlers': list(settings.LOGGING['handlers'].keys())"
+            "}))"
+        )
+        proc = subprocess.run(
+            [sys.executable, "-c", script],
+            cwd=str(dj_settings.BASE_DIR),
+            env=env,
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        payload = json.loads(proc.stdout.strip().splitlines()[-1])
+        self.assertTrue(payload["has_app"])
+        self.assertIn("fst-portfolio-preview.vercel.app", payload["hosts"])
+        self.assertIn(".vercel.app", payload["hosts"])
+        self.assertIn("https://fst-portfolio.vercel.app", payload["origins"])
+        self.assertEqual(payload["handlers"], ["console"])

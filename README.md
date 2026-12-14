@@ -88,16 +88,19 @@ python manage.py test
 
 ## Production Deployment (PaaS)
 
-This project is pre-configured for **Neon.com** (Lakebase Postgres + S3-compatible Neon Object Storage) paired with a Python PaaS host (**Render**, **Railway**, **Fly.io**, or Heroku-compatible hosts) using **Gunicorn**, **WhiteNoise** (`CompressedManifestStaticFilesStorage`), and a `/health/` readiness endpoint.
+This project is pre-configured for **Neon.com** (Lakebase Postgres + S3-compatible Neon Object Storage) paired with a Python host (**Vercel** Hobby, **Railway**, **Render**, or **Fly.io**).
+
+> **Note on Neon hosting:** Neon provides the cloud backend primitives (**Lakebase Postgres** and **Neon Object Storage**, plus Node.js Functions) and does not natively run a Python/Django WSGI web server. To host the Django web app for **free with no credit card required**, deploy to **Vercel** (Hobby plan, zero-config Django preset in Singapore `sin1`) or **Railway** (no-card trial/Free plan).
 
 ### Deployment Files Included
 
+- `vercel.json` & `.vercelignore` — Vercel zero-config Django deployment (`sin1` Singapore region, excludes local dev files)
+- `railway.toml` — Railway Railpack deploy config (`migrate`, `collectstatic`, `gunicorn`, `/health/`)
 - `Procfile` — `release` migration command + `web` Gunicorn process
 - `build.sh` — Render build script (`pip install`, `collectstatic`, `migrate`)
 - `render.yaml` — Render Blueprint (`free` web service wired for external Neon Postgres & Neon Object Storage)
-- `railway.toml` — Railway Railpack deploy config (`migrate`, `collectstatic`, `gunicorn`, `/health/`)
-- `.python-version` — Pins Python `3.13.5`
-- `.gitignore` — Excludes `venv/`, `.env`, `.env.*`, `.neon`, `db.sqlite3`, `media/`, `logs/`, and `staticfiles/`
+- `.python-version` — Pins Python `3.13`
+- `.gitignore` — Excludes `venv/`, `.env`, `.env.*`, `.neon`, `.vercel/`, `db.sqlite3`, `media/`, `logs/`, and `staticfiles/`
 
 ### 1. Prepare Git Repository (Windows)
 
@@ -110,7 +113,7 @@ git update-index --chmod=+x build.sh
 git commit -m "Prepare project for PaaS deployment"
 ```
 
-### 2. Provision Database & Media Storage on Neon.com
+### 2. Provision Database & Media Storage on Neon.com (No Credit Card)
 
 Create a Neon project in a region supporting both Lakebase Postgres and Object Storage (e.g., `aws-ap-southeast-1` Singapore), link the repo, create a private bucket, and pull credentials into `.env`:
 
@@ -128,28 +131,43 @@ Add `AWS_STORAGE_BUCKET_NAME=fst-portfolio-media` to `.env`, then run migrations
 .\venv\Scripts\python.exe manage.py seed_demo
 ```
 
-### 3. Deploy the Django Web Server on Render
+### 3. Deploy the Django Web Server on Vercel (Recommended — No Credit Card Required)
 
-1. Push the repository to GitHub or GitLab.
-2. In Render, choose **New + -> Blueprint** and select the repository (`render.yaml` is detected automatically).
-3. Enter the prompted Neon environment variables from `.env` (or `neon connection-string` / `neon credentials`):
-   - `DATABASE_URL` — Neon **pooled** connection string (`-pooler` hostname) for app traffic
-   - `DATABASE_URL_UNPOOLED` — Neon **direct** connection string (no `-pooler`) used by `manage.py migrate` during `build.sh`
-   - `AWS_STORAGE_BUCKET_NAME` — e.g. `fst-portfolio-media`
-   - `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_ENDPOINT_URL_S3`, `AWS_REGION` — from `neon env pull`
-4. `SECRET_KEY` and `RENDER_EXTERNAL_HOSTNAME` (`ALLOWED_HOSTS` / `CSRF_TRUSTED_ORIGINS`) are wired automatically. Because uploaded media goes directly to Neon Object Storage with presigned URLs, no paid Render persistent disk is needed.
+Vercel's **Hobby plan** is free with no credit card required, supports Django natively (`vercel.json` is included and pinned to `sin1` Singapore next to Neon `aws-ap-southeast-1`), and automatically runs `collectstatic` and configures `ALLOWED_HOSTS` / `CSRF_TRUSTED_ORIGINS` from `VERCEL_*` system variables.
 
-### 4. Deploy on Railway (Alternative)
+1. Push the repository to GitHub (`git push origin main`).
+2. Sign up / log in at [vercel.com](https://vercel.com) with GitHub (**Hobby** plan, no credit card needed).
+3. Click **Add New... -> Project** and import your GitHub repository (`vercel.json` sets framework `django` and region `sin1`).
+4. Before clicking **Deploy**, expand **Environment Variables** and add the values from your `.env` (plus a generated `SECRET_KEY`):
+   - `SECRET_KEY` — 50+ char random string (see command in Section 6)
+   - `DEBUG` — `False`
+   - `DATABASE_URL` — Neon **pooled** connection string (`-pooler` hostname)
+   - `DATABASE_URL_UNPOOLED` — Neon **direct** connection string (no `-pooler`)
+   - `AWS_STORAGE_BUCKET_NAME` — `fst-portfolio-media`
+   - `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_ENDPOINT_URL_S3`, `AWS_REGION` — from `.env` / `neon env pull`
+   - `SERVE_MEDIA` — `False`
+5. Click **Deploy**. After deploy completes, open `/health/` on your `*.vercel.app` URL to verify Neon Postgres connectivity (`{"status": "ok", "database": "ok"}`).
+
+*(Note: Vercel executes serverless functions instead of running `migrate` during builds, so whenever you add new Django migrations in the future, run `.\venv\Scripts\python.exe manage.py migrate` locally against `DATABASE_URL_UNPOOLED` before or after pushing.)*
+
+### 4. Deploy on Railway (Alternative — No Credit Card Trial / Free Plan)
 
 1. Push the repository to GitHub and create a new Railway project from the repo (`railway.toml` is detected automatically).
-2. Set the Neon Postgres (`DATABASE_URL`, `DATABASE_URL_UNPOOLED`) and Neon Object Storage (`AWS_STORAGE_BUCKET_NAME`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_ENDPOINT_URL_S3`, `AWS_REGION`) variables in Railway Variables, or attach a Railway PostgreSQL + Volume if preferred.
+2. Set the Neon Postgres (`DATABASE_URL`, `DATABASE_URL_UNPOOLED`) and Neon Object Storage (`AWS_STORAGE_BUCKET_NAME`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_ENDPOINT_URL_S3`, `AWS_REGION`) variables in Railway Variables.
 3. Set required Django variables in Railway Variables:
    - `DEBUG=False`
    - `SECRET_KEY=<long-random-50+-char-string>`
    - `SERVE_MEDIA=False` (when using Neon Object Storage)
    - `ALLOWED_HOSTS=<your-custom-domain-if-any>` (`RAILWAY_PUBLIC_DOMAIN` and `healthcheck.railway.app` are added automatically)
 
-### 5. Production Environment Variables Reference
+### 5. Deploy on Render (Alternative — Requires Account Verification in Some Regions)
+
+1. Push the repository to GitHub or GitLab.
+2. In Render, choose **New + -> Blueprint** and select the repository (`render.yaml` is detected automatically).
+3. Enter the prompted Neon environment variables (`DATABASE_URL`, `DATABASE_URL_UNPOOLED`, `AWS_STORAGE_BUCKET_NAME`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`, `AWS_ENDPOINT_URL_S3`, `AWS_REGION`).
+4. `SECRET_KEY` and `RENDER_EXTERNAL_HOSTNAME` (`ALLOWED_HOSTS` / `CSRF_TRUSTED_ORIGINS`) are wired automatically.
+
+### 6. Production Environment Variables Reference
 
 Generate a production `SECRET_KEY`:
 
@@ -168,13 +186,13 @@ Generate a production `SECRET_KEY`:
 | `AWS_SECRET_ACCESS_KEY` | `nsk_live_...` | Neon storage credential secret (`neon env pull`) |
 | `AWS_ENDPOINT_URL_S3` | `https://<branch-id>.storage...neon.tech` | Neon branch S3 endpoint URL |
 | `AWS_REGION` | `ap-southeast-1` | Neon project region |
-| `ALLOWED_HOSTS` | `yourdomain.com` | Comma-separated; Render/Railway/Fly public hostnames are appended automatically |
-| `CSRF_TRUSTED_ORIGINS` | `https://yourdomain.com` | Comma-separated; Render/Railway/Fly `https://` origins are appended automatically |
+| `ALLOWED_HOSTS` | `yourdomain.com` | Comma-separated; Render/Railway/Fly/Vercel public hostnames are appended automatically |
+| `CSRF_TRUSTED_ORIGINS` | `https://yourdomain.com` | Comma-separated; Render/Railway/Fly/Vercel `https://` origins are appended automatically |
 | `MEDIA_ROOT` | `/var/data/media` | Only needed when using local/disk storage instead of Neon Object Storage |
 | `SERVE_MEDIA` | `False` | Keep `False` when using Neon Object Storage; set `True` only for local/disk media serving |
 | `SECURE_HSTS_PRELOAD` | `False` | Optional; set `True` only if submitting domain to HSTS preload list |
 
-### 6. Post-Deploy Admin Setup
+### 7. Post-Deploy Admin Setup
 
 Run once in the PaaS web shell after the first deploy to create an administrator account:
 

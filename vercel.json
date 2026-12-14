@@ -1,0 +1,10 @@
+{
+  "$schema": "https://openapi.vercel.sh/vercel.json",
+  "framework": "django",
+  "regions": ["sin1"],
+  "functions": {
+    "config/wsgi.py": {
+      "excludeFiles": "{db.sqlite3,media/**,logs/**,venv/**,.venv/**,DEVELOPMENT_LOG.md,instructions.txt,prompt.txt,.neon,.env*}"
+    }
+  }
+}

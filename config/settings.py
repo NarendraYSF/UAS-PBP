@@ -26,7 +26,7 @@ if _ENV_LOCAL_PATH.is_file():
         os.environ.setdefault(_k, _v)
 
 TESTING = (len(sys.argv) > 1 and sys.argv[1] == "test") or ("pytest" in sys.modules)
-_COLLECTSTATIC = len(sys.argv) > 1 and sys.argv[1] == "collectstatic"
+_COLLECTSTATIC = "collectstatic" in sys.argv
 _IS_MIGRATION = len(sys.argv) > 1 and sys.argv[1] in (
     "migrate",
     "makemigrations",
@@ -37,9 +37,10 @@ _IS_MIGRATION = len(sys.argv) > 1 and sys.argv[1] in (
 DEBUG = config("DEBUG", default=False, cast=bool)
 
 _DEV_INSECURE_SECRET_KEY = "django-insecure-change-this-in-production"
-SECRET_KEY = config(
-    "SECRET_KEY",
-    default=_DEV_INSECURE_SECRET_KEY if (DEBUG or TESTING or _COLLECTSTATIC) else "",
+SECRET_KEY = (
+    config("SECRET_KEY", default="").strip()
+    or config("DJANGO_SECRET_KEY", default="").strip()
+    or (_DEV_INSECURE_SECRET_KEY if (DEBUG or TESTING or _COLLECTSTATIC) else "")
 )
 if not DEBUG and not TESTING and not _COLLECTSTATIC and (
     not SECRET_KEY or SECRET_KEY.startswith("django-insecure-")
@@ -48,26 +49,44 @@ if not DEBUG and not TESTING and not _COLLECTSTATIC and (
         "SECRET_KEY must be set to a strong, non-insecure value when DEBUG=False."
     )
 
-ALLOWED_HOSTS = config("ALLOWED_HOSTS", default="127.0.0.1,localhost", cast=Csv())
-CSRF_TRUSTED_ORIGINS = config("CSRF_TRUSTED_ORIGINS", default="", cast=Csv())
 
-# Automatically allow PaaS-assigned public hostnames (Render, Railway, Fly.io).
-for _env_var, _suffix in (
-    ("RENDER_EXTERNAL_HOSTNAME", ""),
-    ("RAILWAY_PUBLIC_DOMAIN", ""),
-    ("FLY_APP_NAME", ".fly.dev"),
-):
-    _raw_host = config(_env_var, default="").strip()
-    if _raw_host:
-        _host = f"{_raw_host}{_suffix}"
-        if _host not in ALLOWED_HOSTS:
-            ALLOWED_HOSTS.append(_host)
-        _origin = f"https://{_host}"
-        if _origin not in CSRF_TRUSTED_ORIGINS:
-            CSRF_TRUSTED_ORIGINS.append(_origin)
+def resolve_paas_hosts_and_origins(allowed_hosts, csrf_origins, env_getter=None):
+    """Append PaaS-assigned public hostnames and HTTPS origins (Render, Railway, Fly.io, Vercel)."""
+    getter = env_getter or (lambda key: config(key, default=""))
+    hosts = list(allowed_hosts)
+    origins = list(csrf_origins)
+    for env_var, suffix in (
+        ("RENDER_EXTERNAL_HOSTNAME", ""),
+        ("RAILWAY_PUBLIC_DOMAIN", ""),
+        ("FLY_APP_NAME", ".fly.dev"),
+        ("VERCEL_URL", ""),
+        ("VERCEL_BRANCH_URL", ""),
+        ("VERCEL_PROJECT_PRODUCTION_URL", ""),
+    ):
+        raw_host = (getter(env_var) or "").strip()
+        if not raw_host:
+            continue
+        clean_host = raw_host.removeprefix("https://").removeprefix("http://").rstrip("/")
+        if not clean_host:
+            continue
+        host = f"{clean_host}{suffix}"
+        if host not in hosts:
+            hosts.append(host)
+        origin = f"https://{host}"
+        if origin not in origins:
+            origins.append(origin)
 
-if config("RAILWAY_ENVIRONMENT", default="").strip() and "healthcheck.railway.app" not in ALLOWED_HOSTS:
-    ALLOWED_HOSTS.append("healthcheck.railway.app")
+    if (getter("RAILWAY_ENVIRONMENT") or "").strip() and "healthcheck.railway.app" not in hosts:
+        hosts.append("healthcheck.railway.app")
+    if (getter("VERCEL") or "").strip() and ".vercel.app" not in hosts:
+        hosts.append(".vercel.app")
+    return hosts, origins
+
+
+ALLOWED_HOSTS, CSRF_TRUSTED_ORIGINS = resolve_paas_hosts_and_origins(
+    config("ALLOWED_HOSTS", default="127.0.0.1,localhost", cast=Csv()),
+    config("CSRF_TRUSTED_ORIGINS", default="", cast=Csv()),
+)
 
 INSTALLED_APPS = [
     "django.contrib.admin",
@@ -332,11 +351,25 @@ SECURE_HSTS_INCLUDE_SUBDOMAINS = config(
 SECURE_HSTS_PRELOAD = config("SECURE_HSTS_PRELOAD", default=False, cast=bool)
 
 
-# Logging: console (stdout/stderr for PaaS log collectors) + rotating file in
-# production. Used throughout the project for observability.
+# Logging: console (stdout/stderr for PaaS log collectors) + rotating file when
+# writable and not on a read-only serverless filesystem (such as Vercel).
+def configure_file_logging(logs_dir: Path, *, want_file_logging: bool) -> bool:
+    """Enable file logging only when requested and `logs_dir` is writable."""
+    if not want_file_logging:
+        return False
+    try:
+        logs_dir.mkdir(exist_ok=True)
+        return os.access(logs_dir, os.W_OK)
+    except OSError:
+        return False
+
+
+_IS_VERCEL = bool(config("VERCEL", default="").strip())
+_WANT_FILE_LOG = config("LOG_TO_FILE", default=(not DEBUG and not _IS_VERCEL), cast=bool)
 LOGS_DIR = BASE_DIR / "logs"
-LOGS_DIR.mkdir(exist_ok=True)
+_LOG_TO_FILE = configure_file_logging(LOGS_DIR, want_file_logging=_WANT_FILE_LOG)
 LOG_LEVEL = config("LOG_LEVEL", default="DEBUG" if DEBUG else "INFO")
+_ACTIVE_LOG_HANDLERS = ["console", "file"] if _LOG_TO_FILE else ["console"]
 
 LOGGING = {
     "version": 1,
@@ -365,17 +398,17 @@ LOGGING = {
                     "formatter": "verbose",
                 }
             }
-            if not DEBUG
+            if _LOG_TO_FILE
             else {}
         ),
     },
     "root": {
-        "handlers": ["console"] if DEBUG else ["console", "file"],
+        "handlers": _ACTIVE_LOG_HANDLERS,
         "level": LOG_LEVEL,
     },
     "loggers": {
         "django": {
-            "handlers": ["console"] if DEBUG else ["console", "file"],
+            "handlers": _ACTIVE_LOG_HANDLERS,
             "level": LOG_LEVEL,
             "propagate": False,
         },
