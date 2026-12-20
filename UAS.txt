@@ -1,0 +1,100 @@
+PROYEK AKHIR MATA KULIAH PEMROGRAMAN BERBASIS PLATFORM
+Topik: Pengembangan Aplikasi Web Student Achievement and Portfolio System
+1. Latar Belakang
+Dalam lingkungan perguruan tinggi, mahasiswa tidak hanya dituntut untuk memiliki prestasi akademik, tetapi juga diharapkan aktif mengembangkan kemampuan melalui berbagai kegiatan nonakademik, seperti kompetisi, seminar, pelatihan, organisasi, penelitian, pengabdian masyarakat, dan kegiatan lainnya.
+Berbagai prestasi dan pengalaman mahasiswa tersebut perlu didokumentasikan secara terstruktur agar dapat menjadi portofolio digital yang dapat digunakan untuk mendukung pengembangan karier, pengajuan beasiswa, kebutuhan administrasi akademik, maupun evaluasi pencapaian mahasiswa.
+Namun, pengelolaan data prestasi mahasiswa yang masih dilakukan secara manual sering kali menyebabkan dokumen tersebar, sulit ditemukan, dan tidak terintegrasi dalam satu sistem.
+Fakultas Sains dan Teknologi membutuhkan sebuah platform Student Achievement and Portfolio System berbasis web untuk memfasilitasi mahasiswa dalam mencatat, mengelola, dan mendokumentasikan prestasi serta pengalaman akademik maupun nonakademik secara digital.
+Melalui proyek ini, mahasiswa diharapkan mampu menerapkan pengetahuan pengembangan aplikasi web untuk membangun sistem informasi yang mengintegrasikan pengelolaan profil mahasiswa, data prestasi, upload dokumen, verifikasi data, serta penyajian portofolio digital.
+2. Tujuan Proyek
+a)
+Menerapkan konsep frontend dan backend web dalam pengembangan aplikasi nyata.
+b)
+Memahami pengelolaan data mahasiswa dan dokumentasi prestasi digital yang terintegrasi dengan database.
+c)
+Meningkatkan kemampuan mahasiswa dalam merancang UI/UX yang interaktif dan responsif.
+d)
+Melatih kemampuan membangun sistem autentikasi, manajemen data, upload file, dan pengelolaan hak akses pengguna.
+e)
+Mengembangkan aplikasi yang dapat membantu mahasiswa dalam mendokumentasikan dan menampilkan pencapaian akademik maupun nonakademik.
+f)
+Memahami proses verifikasi dan validasi dokumen prestasi mahasiswa melalui sistem berbasis web.
+3. Deskripsi Umum Proyek
+Mahasiswa diminta membuat Aplikasi Web Student Achievement and Portfolio System yang memiliki kemampuan untuk:
+a)
+Mengelola profil mahasiswa yang berisi nama, NIM, program studi, fakultas, email, foto profil, dan informasi pendukung lainnya.
+b)
+Mencatat dan mengelola berbagai prestasi akademik maupun nonakademik mahasiswa.
+c)
+Menampilkan informasi prestasi seperti nama kegiatan, tingkat kompetisi, penyelenggara, tanggal kegiatan, kategori, dan peringkat yang diperoleh.
+d)
+Menyediakan fasilitas upload dokumen pendukung prestasi seperti sertifikat, piagam penghargaan, surat keterangan, dan foto kegiatan.
+e)
+Mengelompokkan prestasi berdasarkan kategori akademik, nonakademik, penelitian, organisasi, kompetisi, dan pengabdian masyarakat.
+f)
+Menyediakan fitur pencarian dan penyaringan data prestasi mahasiswa.
+g)
+Menyediakan fasilitas verifikasi dokumen prestasi oleh admin.
+h)
+Menampilkan portofolio digital mahasiswa yang berisi profil, daftar prestasi, pengalaman organisasi, pelatihan, dan kegiatan lainnya.
+i)
+Menyimpan seluruh data mahasiswa, prestasi, dan dokumen pendukung ke dalam database.
+4. Spesifikasi Teknis
+a. Fitur Utama
+a)
+Login dan Register pengguna, untuk mengakses sistem sesuai dengan hak akses masing-masing.
+b)
+CRUD (Create, Read, Update, Delete) data profil mahasiswa, meliputi identitas, program studi, foto profil, dan informasi pribadi lainnya.
+c)
+CRUD data prestasi mahasiswa, meliputi nama prestasi, kategori, tingkat kompetisi, penyelenggara, tahun, dan peringkat yang diperoleh.
+d)
+Upload dokumen sertifikat atau piagam, dalam format PDF, JPG, atau PNG sebagai bukti pencapaian mahasiswa.
+e)
+Pengelompokan prestasi berdasarkan kategori akademik, nonakademik, penelitian, kompetisi, organisasi, pelatihan, dan pengabdian masyarakat.
+f)
+Pengelolaan data pengalaman organisasi, meliputi nama organisasi, jabatan, periode keanggotaan, dan deskripsi kegiatan.
+g)
+Pengelolaan data pelatihan dan seminar, meliputi nama kegiatan, penyelenggara, tanggal pelaksanaan, dan sertifikat keikutsertaan.
+h)
+Verifikasi prestasi mahasiswa oleh admin, dengan status menunggu verifikasi, terverifikasi, atau ditolak.
+i)
+Pencarian prestasi mahasiswa berdasarkan nama, NIM, kategori, tahun, atau kata kunci.
+j)
+Halaman portofolio digital mahasiswa, untuk menampilkan profil dan seluruh pencapaian mahasiswa secara terstruktur.
+k)
+Pengelolaan hak akses pengguna, minimal terdiri atas Admin dan Mahasiswa.
+l)
+Language Switcher (Indonesia/Inggris) untuk mendukung penggunaan aplikasi dalam dua bahasa.
+b. Fitur Tambahan (Bonus Nilai)
+a)
+Dashboard statistik jumlah mahasiswa dan prestasi berdasarkan kategori.
+b)
+Grafik pencapaian prestasi mahasiswa berdasarkan tahun.
+c)
+Fitur download atau cetak portofolio mahasiswa dalam format PDF.
+d)
+Fitur QR Code untuk mengakses halaman portofolio digital mahasiswa.
+e)
+Fitur pencarian dan filter berdasarkan program studi, kategori prestasi, dan tahun.
+f)
+Fitur ranking mahasiswa berdasarkan jumlah prestasi yang telah terverifikasi.
+g)
+Fitur notifikasi apabila dokumen prestasi telah diverifikasi atau ditolak oleh admin.
+h)
+Fitur bookmark atau menyimpan portofolio mahasiswa favorit.
+i)
+Pagination untuk menampilkan daftar mahasiswa dan prestasi.
+j)
+Fitur ekspor data prestasi mahasiswa ke format Excel.
+k)
+Riwayat perubahan dan aktivitas pengelolaan data prestasi.
+l)
+Fitur unggah foto dokumentasi kegiatan dan pencapaian mahasiswa.
+m)
+Fitur pencetakan laporan prestasi mahasiswa berdasarkan program studi atau periode tertentu.
+5. Keluaran (Output)
+Mahasiswa wajib mengumpulkan:
+a)
+Folder proyek lengkap yang berisi seluruh kode sumber aplikasi, database, file pendukung yang dibutuhkan agar aplikasi dapat dijalankan. (Bobot 50%)
+b)
+Tutorial pembuatan aplikasi dalam bentuk modul dengan format DOC dan PDF (lengkap dengan daftar isi), mulai dari tahap perancangan database, pembuatan struktur folder, proses coding, implementasi setiap fitur, hingga aplikasi dapat dijalankan. (Bobot 50%)
