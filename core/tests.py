@@ -285,6 +285,7 @@ class DeploymentReadinessTests(TestCase):
         from django.conf import settings as dj_settings
 
         env = os.environ.copy()
+        env.pop("VERCEL_ANALYTICS_ENABLED", None)
         env.update(
             {
                 "DEBUG": "False",
@@ -308,7 +309,8 @@ class DeploymentReadinessTests(TestCase):
             "'has_app': callable(wsgi.app), "
             "'hosts': settings.ALLOWED_HOSTS, "
             "'origins': settings.CSRF_TRUSTED_ORIGINS, "
-            "'handlers': list(settings.LOGGING['handlers'].keys())"
+            "'handlers': list(settings.LOGGING['handlers'].keys()), "
+            "'analytics_enabled': settings.VERCEL_ANALYTICS_ENABLED"
             "}))"
         )
         proc = subprocess.run(
@@ -325,6 +327,7 @@ class DeploymentReadinessTests(TestCase):
         self.assertIn(".vercel.app", payload["hosts"])
         self.assertIn("https://fst-portfolio.vercel.app", payload["origins"])
         self.assertEqual(payload["handlers"], ["console"])
+        self.assertTrue(payload["analytics_enabled"])
 
     def test_resolve_database_url_supports_vercel_postgres_vars_and_strips_quotes(self):
         from config.settings import resolve_database_url
@@ -385,3 +388,18 @@ class DeploymentReadinessTests(TestCase):
         self.assertEqual(res.status_code, 503)
         self.assertEqual(res.json(), {"status": "error", "database": "unavailable"})
         self.assertIn("engine=", logs.output[0])
+
+    def test_vercel_analytics_script_only_renders_when_enabled(self):
+        url = reverse("accounts:login")
+
+        with override_settings(VERCEL_ANALYTICS_ENABLED=False):
+            res_disabled = self.client.get(url)
+        self.assertEqual(res_disabled.status_code, 200)
+        self.assertNotContains(res_disabled, "/_vercel/insights/script.js")
+        self.assertNotContains(res_disabled, "window.vaq")
+
+        with override_settings(VERCEL_ANALYTICS_ENABLED=True):
+            res_enabled = self.client.get(url)
+        self.assertEqual(res_enabled.status_code, 200)
+        self.assertContains(res_enabled, '<script defer src="/_vercel/insights/script.js"></script>', html=True)
+        self.assertContains(res_enabled, "window.vaq")

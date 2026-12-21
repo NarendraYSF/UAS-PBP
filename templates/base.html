@@ -28,6 +28,12 @@
 </style>
 <link rel="stylesheet" href="{% static 'core/css/ledger.css' %}">
 {% block extra_css %}{% endblock %}
+{% if vercel_analytics_enabled %}
+<script>
+  window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
+</script>
+<script defer src="/_vercel/insights/script.js"></script>
+{% endif %}
 </head>
 <body>
 

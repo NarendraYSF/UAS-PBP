@@ -1,7 +1,9 @@
-"""Context processors making language and notification state available in
-every template without each view having to pass them explicitly."""
+"""Context processors making language, notification, and analytics state available
+in every template without each view having to pass them explicitly."""
 
 import logging
+
+from django.conf import settings
 
 from core.i18n import get_language
 
@@ -25,3 +27,12 @@ def notifications_context(request):
         logger.warning("Failed to compute unread notification count for user %s", request.user.pk)
         count = 0
     return {"unread_notification_count": count}
+
+
+def analytics_context(request):
+    """Expose whether Vercel Web Analytics should be injected into templates."""
+    return {
+        "vercel_analytics_enabled": bool(
+            getattr(settings, "VERCEL_ANALYTICS_ENABLED", False)
+        )
+    }

@@ -132,6 +132,7 @@ TEMPLATES = [
                 "django.contrib.messages.context_processors.messages",
                 "core.context_processors.i18n_context",
                 "core.context_processors.notifications_context",
+                "core.context_processors.analytics_context",
             ],
         },
     },
@@ -407,6 +408,11 @@ def configure_file_logging(logs_dir: Path, *, want_file_logging: bool) -> bool:
 
 
 _IS_VERCEL = bool(config("VERCEL", default="").strip())
+VERCEL_ANALYTICS_ENABLED = config(
+    "VERCEL_ANALYTICS_ENABLED",
+    default=(_IS_VERCEL and not TESTING),
+    cast=bool,
+)
 _WANT_FILE_LOG = config("LOG_TO_FILE", default=(not DEBUG and not _IS_VERCEL), cast=bool)
 LOGS_DIR = BASE_DIR / "logs"
 _LOG_TO_FILE = configure_file_logging(LOGS_DIR, want_file_logging=_WANT_FILE_LOG)
